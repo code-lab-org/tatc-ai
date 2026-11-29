@@ -9,12 +9,15 @@ import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from fastmcp import Client
+from starlette.testclient import TestClient
 
 from src import configuration_registry, coverage_core, generic_coverage, result_store
 from src import server as server_module
+from src import source_library
 
 FIXTURE = (
     Path(__file__).resolve().parent / "fixtures" / "amsr2_migration_baseline.json"
@@ -85,7 +88,7 @@ def _normalize(value):
     return value
 
 
-def _baseline():
+def _baseline(library_after_accept=None):
     error, text, lookup = _call(
         "lookup_instrument_configurations", {"instrument": "AMSR2"}
     )
@@ -131,20 +134,58 @@ def _baseline():
         },
     )
     assert not error, text
-    error, text, accepted_setup = _call(
-        "get_study_setup", {"result_id": summary["result_id"]}
-    )
-    assert not error, text
-    return _normalize(
-        {
-            "lookup": lookup,
-            "prepared_proposal": proposal,
-            "accepted_setup": accepted_setup,
-        }
+    original_sources = source_library.SOURCES_DIR
+    if library_after_accept is not None:
+        source_library.SOURCES_DIR = library_after_accept
+    try:
+        error, text, accepted_setup = _call(
+            "get_study_setup", {"result_id": summary["result_id"]}
+        )
+        assert not error, text
+        error, text, link = _call(
+            "export_study", {"result_id": summary["result_id"]}
+        )
+        assert not error, text
+        parts = urlsplit(link["download_url"])
+        with TestClient(server_module.mcp.http_app()) as client:
+            response = client.get(parts.path)
+        assert response.status_code == 200
+        exported = response.json()
+    finally:
+        source_library.SOURCES_DIR = original_sources
+    return (
+        _normalize(
+            {
+                "lookup": lookup,
+                "prepared_proposal": proposal,
+                "accepted_setup": accepted_setup,
+            }
+        ),
+        exported,
     )
 
 
 def test_amsr2_outputs_match_the_pre_migration_baseline():
     expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    actual, _ = _baseline()
 
-    assert _baseline() == expected
+    assert actual == expected
+
+
+def test_saved_setup_and_export_keep_receipts_without_the_library(tmp_path):
+    expected = json.loads(FIXTURE.read_text(encoding="utf-8"))["accepted_setup"]
+    baseline, exported = _baseline(tmp_path / "empty-library")
+
+    assert baseline["accepted_setup"] == expected
+    receipts = baseline["accepted_setup"]["setup_snapshot"]["configuration"][
+        "evidence"
+    ]
+    assert len(receipts) == 11
+    assert [item["evidence_id"] for item in receipts] == [
+        item["evidence_id"]
+        for item in expected["setup_snapshot"]["configuration"]["evidence"]
+    ]
+    exported_receipts = exported["configurations"][0]["configuration"]["evidence"]
+    assert [item["evidence_id"] for item in exported_receipts] == [
+        item["evidence_id"] for item in receipts
+    ]

@@ -419,11 +419,16 @@ class Harness:
             prefix="tatc-eval-sources-"
         )
         self.source_library_dir = Path(self._source_library.name)
-        for source in (
-            *sorted(SOURCE_LIBRARY_FIXTURE.glob("*.json")),
-            *sorted(PRODUCTION_SOURCE_LIBRARY.glob("*.json")),
+        self._source_library_module = source_library
+        self._previous_sources_dir = source_library.SOURCES_DIR
+        for tree, name in (
+            (SOURCE_LIBRARY_FIXTURE, "fixture"),
+            (PRODUCTION_SOURCE_LIBRARY, "production"),
         ):
-            shutil.copy2(source, self.source_library_dir / source.name)
+            for source in sorted(tree.rglob("*.json")):
+                target = self.source_library_dir / name / source.relative_to(tree)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
         source_library.SOURCES_DIR = self.source_library_dir
         self.server = server
         self.base_url = base_url.rstrip("/")
@@ -446,6 +451,11 @@ class Harness:
             f"Current date and time: {clock.now.strftime('%Y-%m-%d %H:%M')} UTC.\n\n"
             + tools["server_instructions"]
         )
+
+    def close(self) -> None:
+        """Restore the production library before removing the staged copy."""
+        self._source_library_module.SOURCES_DIR = self._previous_sources_dir
+        self._source_library.cleanup()
 
     def call_tool(
         self, name: str, args: Dict[str, Any], *, deadline: Optional[float] = None
@@ -786,9 +796,14 @@ def run(args: argparse.Namespace) -> None:
         session_id=session_id,
         reasoning_effort=reasoning_effort,
     )
-    streams = probe_streams(harness, models)
+    try:
+        streams = probe_streams(harness, models)
+    except Exception:
+        harness.close()
+        raise
     if args.stream_only:
         print("\n".join(streams))
+        harness.close()
         return
     # Run each case and repeat with the selected models together.
     jobs = [
@@ -898,6 +913,7 @@ def run(args: argparse.Namespace) -> None:
             list(pool.map(job, jobs))
     finally:
         replay.save()
+        harness.close()
     summarize([out])
     print("\n" + "\n".join(streams))
 

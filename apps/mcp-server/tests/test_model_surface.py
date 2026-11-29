@@ -48,9 +48,13 @@ def test_harness_sends_the_pinned_surface(monkeypatch):
         + surface["server_instructions"]
     )
     assert source_library.SOURCES_DIR == harness.source_library_dir
-    names = {path.name for path in source_library.SOURCES_DIR.iterdir()}
+    names = {
+        path.name for path in source_library.SOURCES_DIR.rglob("*.json")
+    }
     assert "eval-amsr2-claims-source.json" in names
     assert "tatc-amsr2-validation.3.6.0.json" in names
+    harness.close()
+    assert not harness.source_library_dir.exists()
 
 
 def test_write_snapshot_rejects_hidden_tools(tmp_path, monkeypatch):

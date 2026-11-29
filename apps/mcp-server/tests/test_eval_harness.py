@@ -266,6 +266,9 @@ def test_default_result_record_redacts_prompts_and_tool_text(tmp_path, monkeypat
         def __init__(self, *_args, **_kwargs):
             pass
 
+        def close(self):
+            pass
+
         def converse(self, _model, _prompt, **_kwargs):
             trace = Trace(prompt="SECRET PROMPT")
             trace.turns = 1
@@ -341,6 +344,9 @@ def test_a_raising_checker_is_recorded_as_a_checker_error(tmp_path, monkeypatch)
         tool_names = []
 
         def __init__(self, *_args, **_kwargs):
+            pass
+
+        def close(self):
             pass
 
         def converse(self, _model, _prompt, **_kwargs):
@@ -494,6 +500,9 @@ def test_run_writes_the_result_file_to_result_out(tmp_path, monkeypatch):
         tool_names = []
 
         def __init__(self, *_args, **_kwargs):
+            pass
+
+        def close(self):
             pass
 
         def converse(self, _model, _prompt, **_kwargs):
