@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from src.conical_config import ConicalConfiguration
+
 SHARED_CONFIG_PATH = (
     Path(__file__).resolve().parents[1]
     / "data"
@@ -12,7 +14,20 @@ SHARED_CONFIG_PATH = (
 
 
 def load_shared_config():
-    return json.loads(SHARED_CONFIG_PATH.read_text())
+    configuration = json.loads(SHARED_CONFIG_PATH.read_text())
+    if "source_claims" not in configuration:
+        return configuration
+    resolved = ConicalConfiguration.model_validate(configuration)
+    inline = {}
+    for key, value in configuration.items():
+        if key == "source_claims":
+            inline["evidence"] = [
+                evidence.model_dump(mode="json") for evidence in resolved.evidence
+            ]
+        else:
+            inline[key] = value
+    inline["schema_version"] = resolved.schema_version
+    return inline
 
 
 def load_study_config():

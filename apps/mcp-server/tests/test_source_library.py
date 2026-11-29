@@ -28,6 +28,101 @@ AMSR2 = CONFIGURATIONS / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json
 SENTINEL = CONFIGURATIONS / "sentinel-1c-c-sar-iw-fixed-view-2026-10-30.1.json"
 
 
+def _synthetic_conical():
+    """A small inline-evidence record independent of the reviewed files."""
+    return {
+        "schema_version": "conical-configuration-v1",
+        "configuration_id": "synthetic-conical-inline",
+        "revision": "fixture-1",
+        "instrument": "AMSR2",
+        "spacecraft": {
+            "name": "GCOM-W1",
+            "aliases": [],
+            "norad_id": 38337,
+            "orbit_provider": "celestrak",
+            "orbit_provider_identifier": "GCOM-W1",
+        },
+        "operating_mode": "conical_scan_product_sector",
+        "channel": {"name": "S1", "center_frequency_ghz": 10.65},
+        "applicability": {
+            "start_utc": "2012-08-10T00:00:00Z",
+            "end_utc_exclusive": "2026-10-27T00:00:00Z",
+            "evidence_ids": ["synthetic-scan", "synthetic-operations"],
+            "basis": "Synthetic record for inline-versus-claims tests.",
+        },
+        "geometry": {
+            "model_family": "conical",
+            "cone_angle": {"value": 47.564, "unit": "degree"},
+            "scan_center_azimuth": {"value": 0.498, "unit": "degree"},
+            "scan_half_width": {"value": 75.332, "unit": "degree"},
+            "along_track_field_of_view": {"value": 1.0, "unit": "degree"},
+            "velocity_frame": "inertial",
+            "nadir_reference": "geodetic",
+            "illumination_requirement": "none",
+        },
+        "evidence": [
+            {
+                "evidence_id": "synthetic-scan",
+                "authority": "Synthetic test source",
+                "title": "Synthetic conical scan",
+                "url": "https://example.invalid/synthetic-scan",
+                "document_revision": "fixture-1",
+                "locator": "scan geometry",
+                "excerpt": "The synthetic record supplies the conical scan geometry.",
+                "retrieved_at_utc": "2026-10-27T00:00:00Z",
+                "interpretation": "Synthetic geometry evidence for claim tests.",
+                "supports": [
+                    "geometry.cone_angle",
+                    "geometry.scan_center_azimuth",
+                    "geometry.scan_half_width",
+                    "geometry.along_track_field_of_view",
+                    "geometry.velocity_frame",
+                    "geometry.nadir_reference",
+                    "geometry.illumination_requirement",
+                ],
+            },
+            {
+                "evidence_id": "synthetic-operations",
+                "authority": "Synthetic test source",
+                "title": "Synthetic operations window",
+                "url": "https://example.invalid/synthetic-operations",
+                "document_revision": "fixture-1",
+                "locator": "operations window",
+                "excerpt": "The synthetic record supplies the applicability window.",
+                "retrieved_at_utc": "2026-10-27T00:00:00Z",
+                "interpretation": "Synthetic applicability evidence for claim tests.",
+                "supports": ["applicability.start", "applicability.end"],
+            },
+        ],
+        "source_revision": {
+            "revision_id": "synthetic-fixture-1",
+            "checked_at_utc": "2026-10-27T00:00:00Z",
+            "authority": "Synthetic test source",
+            "summary": "Synthetic record for inline-versus-claims tests.",
+            "evidence_ids": ["synthetic-scan", "synthetic-operations"],
+        },
+        "interpretation": {
+            "summary": "Synthetic conical record used only by source-library tests.",
+            "selected_mode": "conical_scan_product_sector",
+            "limitations": ["Synthetic fixture values are not a source review."],
+        },
+        "approximation_status": "supported",
+        "geometry_checks": [
+            {
+                "check_id": "synthetic-cone-angle",
+                "description": "Synthetic cone-angle check.",
+                "method": "Synthetic fixture.",
+                "reported_value": 47.564,
+                "unit": "degree",
+                "tolerance": 0.1,
+                "geometry_parameter": "geometry.cone_angle",
+                "status": "passed",
+                "evidence_ids": ["synthetic-scan"],
+            }
+        ],
+    }
+
+
 def _group_key(item):
     return (
         item["authority"],
@@ -86,8 +181,8 @@ def _write_library(evidence, root, prefix="doc"):
     return claims
 
 
-def _claims_record(path, root, claim_version, prefix="doc"):
-    raw = json.loads(path.read_text(encoding="utf-8"))
+def _claims_record(raw, root, claim_version, prefix="doc"):
+    raw = copy.deepcopy(raw)
     expected = copy.deepcopy(raw)
     raw["source_claims"] = _write_library(raw.pop("evidence"), root, prefix)
     raw["schema_version"] = claim_version
@@ -111,16 +206,20 @@ def _call(name, arguments):
 
 
 @pytest.mark.parametrize(
-    "path,model,claim_version",
+    "record,model,claim_version",
     [
-        (AMSR2, ConicalConfiguration, CONICAL_CLAIM_VERSION),
-        (SENTINEL, PointedConfiguration, POINTED_CLAIM_VERSION),
+        (_synthetic_conical(), ConicalConfiguration, CONICAL_CLAIM_VERSION),
+        (
+            json.loads(SENTINEL.read_text(encoding="utf-8")),
+            PointedConfiguration,
+            POINTED_CLAIM_VERSION,
+        ),
     ],
 )
 def test_claims_resolve_to_the_same_evidence(
-    path, model, claim_version, tmp_path, monkeypatch
+    record, model, claim_version, tmp_path, monkeypatch
 ):
-    raw, inline = _claims_record(path, tmp_path, claim_version)
+    raw, inline = _claims_record(record, tmp_path, claim_version)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     expected = model.model_validate(inline)
 
@@ -132,16 +231,16 @@ def test_claims_resolve_to_the_same_evidence(
 
 
 def test_inline_evidence_and_claims_together_are_rejected(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
-    raw["evidence"] = copy.deepcopy(json.loads(AMSR2.read_text(encoding="utf-8"))["evidence"])
+    raw["evidence"] = _synthetic_conical()["evidence"]
 
     with pytest.raises(ValueError, match="both inline evidence and source_claims"):
         ConicalConfiguration.model_validate(raw)
 
 
 def test_claim_version_requires_claims():
-    raw = json.loads(AMSR2.read_text(encoding="utf-8"))
+    raw = _synthetic_conical()
     raw["schema_version"] = CONICAL_CLAIM_VERSION
 
     with pytest.raises(ValueError, match="without source_claims"):
@@ -149,7 +248,7 @@ def test_claim_version_requires_claims():
 
 
 def test_claims_require_the_claim_version(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["schema_version"] = "conical-configuration-v1"
 
@@ -158,7 +257,7 @@ def test_claims_require_the_claim_version(tmp_path, monkeypatch):
 
 
 def test_missing_document_revision_names_the_claim(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["source_claims"][0]["source"] = "missing@rev-1#ex-01"
 
@@ -172,7 +271,7 @@ def test_missing_document_revision_names_the_claim(tmp_path, monkeypatch):
 
 
 def test_missing_excerpt_names_the_reference(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["source_claims"][0]["source"] = "doc-1@rev-1#ex-99"
 
@@ -181,7 +280,7 @@ def test_missing_excerpt_names_the_reference(tmp_path, monkeypatch):
 
 
 def test_malformed_reference_is_rejected(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["source_claims"][0]["source"] = "doc-1#ex-01"
 
@@ -242,7 +341,7 @@ def test_library_file_outside_the_root_is_rejected(tmp_path):
 
 def test_malformed_library_file_names_the_record(tmp_path, monkeypatch):
     (tmp_path / "bad.json").write_text("{", encoding="utf-8")
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     with pytest.raises(ValueError) as error:
@@ -255,7 +354,7 @@ def test_malformed_library_file_names_the_record(tmp_path, monkeypatch):
 
 
 def test_explicit_null_claims_with_inline_evidence_is_rejected():
-    raw = json.loads(AMSR2.read_text(encoding="utf-8"))
+    raw = _synthetic_conical()
     raw["source_claims"] = None
 
     with pytest.raises(ValueError, match="both inline evidence and source_claims"):
@@ -271,11 +370,9 @@ def test_library_root_symlink_loop_is_reported(tmp_path):
 
 
 def test_mapping_input_is_normalized(tmp_path, monkeypatch):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
-    raw["evidence"] = copy.deepcopy(
-        json.loads(AMSR2.read_text(encoding="utf-8"))["evidence"]
-    )
+    raw["evidence"] = copy.deepcopy(_synthetic_conical()["evidence"])
 
     with pytest.raises(ValueError, match="both inline evidence and source_claims"):
         ConicalConfiguration.model_validate(MappingProxyType(raw))
@@ -308,7 +405,7 @@ def test_identifiers_reject_reference_separators(tmp_path):
 
 
 def test_inline_study_configuration_accepts_claims(tmp_path, monkeypatch):
-    raw, inline = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, inline = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     expected = ConicalConfiguration.model_validate(inline)
 
@@ -320,7 +417,7 @@ def test_inline_study_configuration_accepts_claims(tmp_path, monkeypatch):
 def test_prepare_conical_study_accepts_claims_at_the_tool_boundary(
     tmp_path, monkeypatch
 ):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     error, text, _ = _call(
@@ -341,7 +438,11 @@ def test_prepare_conical_study_accepts_claims_at_the_tool_boundary(
 def test_prepare_pointed_study_accepts_claims_at_the_tool_boundary(
     tmp_path, monkeypatch
 ):
-    raw, _ = _claims_record(SENTINEL, tmp_path, POINTED_CLAIM_VERSION)
+    raw, _ = _claims_record(
+        json.loads(SENTINEL.read_text(encoding="utf-8")),
+        tmp_path,
+        POINTED_CLAIM_VERSION,
+    )
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     error, text, _ = _call(
@@ -360,16 +461,20 @@ def test_prepare_pointed_study_accepts_claims_at_the_tool_boundary(
 
 
 @pytest.mark.parametrize(
-    "path,model,claim_version",
+    "record,model,claim_version",
     [
-        (AMSR2, ConicalConfiguration, CONICAL_CLAIM_VERSION),
-        (SENTINEL, PointedConfiguration, POINTED_CLAIM_VERSION),
+        (_synthetic_conical(), ConicalConfiguration, CONICAL_CLAIM_VERSION),
+        (
+            json.loads(SENTINEL.read_text(encoding="utf-8")),
+            PointedConfiguration,
+            POINTED_CLAIM_VERSION,
+        ),
     ],
 )
 def test_advertised_schema_accepts_both_forms(
-    path, model, claim_version, tmp_path, monkeypatch
+    record, model, claim_version, tmp_path, monkeypatch
 ):
-    raw, inline = _claims_record(path, tmp_path, claim_version)
+    raw, inline = _claims_record(record, tmp_path, claim_version)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     schema = model.model_json_schema()
 
@@ -380,7 +485,7 @@ def test_advertised_schema_accepts_both_forms(
 
 
 def test_mixed_dispatch_accepts_the_claim_version(tmp_path, monkeypatch):
-    raw, inline = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, inline = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     expected = ConicalConfiguration.model_validate(inline)
 
@@ -396,7 +501,7 @@ def test_mixed_dispatch_accepts_the_claim_version(tmp_path, monkeypatch):
 def test_prepare_mixed_study_accepts_claims_at_the_tool_boundary(
     tmp_path, monkeypatch
 ):
-    raw, _ = _claims_record(AMSR2, tmp_path, CONICAL_CLAIM_VERSION)
+    raw, _ = _claims_record(_synthetic_conical(), tmp_path, CONICAL_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     error, text, _ = _call(
@@ -457,9 +562,8 @@ def _lookup(monkeypatch, data_dir, sources, configuration_id):
 
 
 def test_lookup_keeps_the_full_response_for_a_claims_record(tmp_path, monkeypatch):
-    sources = tmp_path / "sources"
-    sources.mkdir()
-    claims, inline = _claims_record(AMSR2, sources, CONICAL_CLAIM_VERSION)
+    claims = json.loads(AMSR2.read_text(encoding="utf-8"))
+    inline = ConicalConfiguration.model_validate(claims).model_dump(mode="json")
     manifest = json.loads(
         (DATA / "instrument_configuration_registry.json").read_text(encoding="utf-8")
     )
@@ -473,17 +577,27 @@ def test_lookup_keeps_the_full_response_for_a_claims_record(tmp_path, monkeypatc
     baseline = _lookup(
         monkeypatch, inline_dir, tmp_path / "empty", inline["configuration_id"]
     )
-    migrated = _lookup(monkeypatch, claims_dir, sources, claims["configuration_id"])
+    migrated = _lookup(
+        monkeypatch,
+        claims_dir,
+        DATA / "sources",
+        claims["configuration_id"],
+    )
 
     assert migrated == baseline
 
 
-def test_reviewed_records_keep_their_inline_evidence():
-    first = ConicalConfiguration.model_validate_json(AMSR2.read_text(encoding="utf-8"))
-    second = PointedConfiguration.model_validate_json(
-        SENTINEL.read_text(encoding="utf-8")
-    )
+def test_reviewed_records_resolve_their_source_evidence():
+    raw_conical = json.loads(AMSR2.read_text(encoding="utf-8"))
+    raw_pointed = json.loads(SENTINEL.read_text(encoding="utf-8"))
+    first = ConicalConfiguration.model_validate(raw_conical)
+    second = PointedConfiguration.model_validate(raw_pointed)
 
+    assert raw_conical["schema_version"] == CONICAL_CLAIM_VERSION
+    assert "evidence" not in raw_conical
+    assert len(raw_conical["source_claims"]) == 11
     assert len(first.evidence) == 11
-    assert len(second.evidence) == 4
     assert first.evidence[0].title == "Conical Scanner Validation: AMSR2"
+    assert "source_claims" not in raw_pointed
+    assert len(raw_pointed["evidence"]) == 4
+    assert len(second.evidence) == 4
