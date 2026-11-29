@@ -1,0 +1,17 @@
+{
+  "schema_version": "source-library-v1",
+  "document_id": "celestrak-s1c-omm",
+  "revision": "2026-10-30",
+  "authority": "CelesTrak",
+  "title": "Sentinel-1C GP OMM",
+  "url": "https://celestrak.org/NORAD/elements/gp.php?CATNR=62261&FORMAT=json",
+  "document_revision": "OMM element set 999 retrieved 2026-10-30",
+  "retrieved_at_utc": "2026-10-30T16:17:10Z",
+  "excerpts": [
+    {
+      "excerpt_id": "omm-element-set",
+      "locator": "SENTINEL-1C / NORAD_CAT_ID 62261 / EPOCH 2026-10-30T00:18:10.900224",
+      "text": "OBJECT_NAME SENTINEL-1C; OBJECT_ID 2024-235A; NORAD_CAT_ID 62261; EPOCH 2026-10-30T00:18:10.900224; MEAN_MOTION 14.59200753 revolutions/day; INCLINATION 98.1821 degrees."
+    }
+  ]
+}

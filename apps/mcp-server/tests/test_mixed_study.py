@@ -25,7 +25,10 @@ from src import (
 )
 from src import server as server_module
 from src.conical_config import CLAIM_SCHEMA_VERSION as CONICAL_CLAIM_VERSION
-from src.pointed_config import CLAIM_SCHEMA_VERSION as POINTED_CLAIM_VERSION
+from src.pointed_config import (
+    CLAIM_SCHEMA_VERSION as POINTED_CLAIM_VERSION,
+    PointedConfiguration,
+)
 from tests.conical_fixtures import load_shared_config
 from tests.test_source_library import _claims_record
 
@@ -90,6 +93,23 @@ def _call(name, arguments):
         except ValueError:
             payload = None
     return result.is_error, text, payload
+
+
+def _load_sentinel_inline():
+    configuration = json.loads(SENTINEL_CONFIG.read_text(encoding="utf-8"))
+    if "source_claims" not in configuration:
+        return configuration
+    resolved = PointedConfiguration.model_validate(configuration)
+    inline = {}
+    for key, value in configuration.items():
+        if key == "source_claims":
+            inline["evidence"] = [
+                evidence.model_dump(mode="json") for evidence in resolved.evidence
+            ]
+        else:
+            inline[key] = value
+    inline["schema_version"] = resolved.schema_version
+    return inline
 
 
 def _prepared_mixed_study(
@@ -721,7 +741,7 @@ def test_mixed_preparation_accepts_both_claim_versions(tmp_path, monkeypatch):
         load_shared_config(), tmp_path, CONICAL_CLAIM_VERSION, prefix="amsr2"
     )
     claims_sentinel, _ = _claims_record(
-        json.loads(SENTINEL_CONFIG.read_text(encoding="utf-8")),
+        _load_sentinel_inline(),
         tmp_path,
         POINTED_CLAIM_VERSION,
         prefix="sentinel",

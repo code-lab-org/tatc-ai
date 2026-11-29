@@ -12,6 +12,11 @@ immutable document revisions in `sources/`, and its reported geometry checks
 are retained in the file. The independent TAT-C reference and mission
 residual record are in `../tests/fixtures/amsr2_conical_reference.json`.
 
+`configurations/sentinel-1c-c-sar-iw-fixed-view-2026-10-30.1.json` is the
+reviewed pointed configuration. Its source claims resolve against the same
+immutable document revisions in `sources/`, including the Sentinel-1 Product
+Definition revision that later Sentinel-1A and 1B configurations can cite.
+
 The conical-study tests and evaluation derive a study-specific example from the
 shared file at runtime. They override the identity to
 `amsr2-gcom-w1-conical-product-sector-study` at `2026-10-27.1-study` and remove

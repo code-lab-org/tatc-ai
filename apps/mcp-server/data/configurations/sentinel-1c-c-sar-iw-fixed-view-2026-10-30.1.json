@@ -1,5 +1,5 @@
 {
-  "schema_version": "pointed-configuration-v1",
+  "schema_version": "pointed-configuration-v2",
   "configuration_id": "sentinel-1c-c-sar-iw-fixed-view",
   "revision": "2026-10-30.1",
   "instrument": "C-SAR",
@@ -304,16 +304,10 @@
       "sentinel1-product-definition-v213"
     ]
   },
-  "evidence": [
+  "source_claims": [
     {
       "evidence_id": "tatc-s1c-iw-validation",
-      "authority": "TAT-C project (Arizona State University)",
-      "title": "Side-Looking SAR Validation: Sentinel-1C",
-      "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateSARSentinel1.html",
-      "document_revision": "TAT-C 3.6.0 validation notebook; product analysis day 2026-10-02",
-      "locator": "Reference Data; Tests 2\u20136; notebook Summary",
-      "excerpt": "For Sentinel-1C products on 2026-10-02, all 402 IW products are right-looking; IW median near/far geodetic look angles are 27.13/40.39 degrees, incidence angles 30.41/45.98 degrees, roll 33.76 degrees, and cross-track field of view 13.26 degrees. Zero-Doppler geometry matches Earth-fixed velocity within 0.00150 degrees. Look angles vary smoothly by up to about 2.5 degrees over the orbit. Fixed-roll Test 6 uses 2,990 edge comparisons and reports near/far cross-track p95 residuals 14.29/20.58 km and maxima 23.83/37.04 km. Fixed-roll IW footprint IoU is median 0.925 and fifth percentile 0.865 over 402 products. Earth-fixed observation-time test reports 750 points, zero missed, absolute p95 0.439 s, maximum 0.495 s. The notebook's along-track field of view is tailored to a roughly 5-second footprint step; that value is not the 0.23-degree physical antenna beam width mapped by this configuration.",
-      "retrieved_at_utc": "2026-10-30T16:17:10Z",
+      "source": "tatc-s1c-iw-validation@3.6.0#product-validation-results",
       "interpretation": "This is the spacecraft-specific reference data and TAT-C mapping context. It reports mission-product comparisons but does not validate this repository's exact adapter or prove any acquisition schedule.",
       "supports": [
         "identity.spacecraft",
@@ -334,13 +328,7 @@
     },
     {
       "evidence_id": "sentinel1-product-definition-v213",
-      "authority": "European Space Agency / Copernicus Sentinel-1 Mission",
-      "title": "Sentinel-1 Product Definition",
-      "url": "https://sentiwiki.copernicus.eu/__attachments/a_343020cd67157ee306363c81c9963d6e0ed60b436ea1d5e9bace1595d8ab40b9/S1-RS-MDA-52-7440_Sentinel-1-Product-Definition-v2.13.pdf?cb=9d5ad6f78060502a54f924a898f08f45",
-      "document_revision": "S1-RS-MDA-52-7440, revision 2.13, 2026-07-30",
-      "locator": "Tables 3-1, 3-4 and 3-5",
-      "excerpt": "C-SAR operates at 5.405 GHz, looks right, and has a 0.23-degree azimuth antenna beam width. IW has at least 250 km ground swath, three TOPSAR subswaths and azimuth steering of plus or minus 0.6 degrees. The product gives separate off-nadir and incidence ranges for IW1/IW2/IW3 at reference altitudes near 698 km and 726 km. The attitude section specifies zero-Doppler orientation and roll steering around a 711.7 km reference altitude.",
-      "retrieved_at_utc": "2026-10-30T16:17:10Z",
+      "source": "sentinel1-product-definition@2.13#iw-product-tables",
       "interpretation": "Use the measured Sentinel-1C IW look and incidence summary for the fixed-view envelope, retain all six altitude/subswath ranges separately, and use the physical azimuth antenna beam width only as the TAT-C along-track field-of-view approximation. It is not a SAR integration or burst-duration model.",
       "supports": [
         "identity.instrument",
@@ -358,13 +346,7 @@
     },
     {
       "evidence_id": "copernicus-s1-mission-status",
-      "authority": "European Space Agency / Copernicus Sentinel-1 Mission",
-      "title": "Sentinel-1 Mission Status",
-      "url": "https://sentiwiki.copernicus.eu/web/s1-mission",
-      "document_revision": "Mission status page retrieved 2026-10-30",
-      "locator": "Current mission status and operations",
-      "excerpt": "The current Sentinel-1 constellation includes Sentinel-1C and Sentinel-1D; Sentinel-1C resumed nominal operations on 2026-06-24. Sentinel-1A ceased operations on 2026-06-29.",
-      "retrieved_at_utc": "2026-10-30T16:17:10Z",
+      "source": "copernicus-s1-mission-status@2026-10-30#mission-status",
       "interpretation": "This is spacecraft and operational-context evidence only. It does not establish local acquisition opportunities or schedules.",
       "supports": [
         "identity.spacecraft",
@@ -374,13 +356,7 @@
     },
     {
       "evidence_id": "celestrak-s1c-omm",
-      "authority": "CelesTrak",
-      "title": "Sentinel-1C GP OMM",
-      "url": "https://celestrak.org/NORAD/elements/gp.php?CATNR=62261&FORMAT=json",
-      "document_revision": "OMM element set 999 retrieved 2026-10-30",
-      "locator": "SENTINEL-1C / NORAD_CAT_ID 62261 / EPOCH 2026-10-30T00:18:10.900224",
-      "excerpt": "OBJECT_NAME SENTINEL-1C; OBJECT_ID 2024-235A; NORAD_CAT_ID 62261; EPOCH 2026-10-30T00:18:10.900224; MEAN_MOTION 14.59200753 revolutions/day; INCLINATION 98.1821 degrees.",
-      "retrieved_at_utc": "2026-10-30T16:17:10Z",
+      "source": "celestrak-s1c-omm@2026-10-30#omm-element-set",
       "interpretation": "The immutable test fixture retains this retrieved OMM record for reproducible TAT-C regression cases. Operational studies still retrieve current OMM data through CelesTrak.",
       "supports": [
         "identity.spacecraft"
