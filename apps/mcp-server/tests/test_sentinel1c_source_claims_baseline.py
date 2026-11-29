@@ -194,6 +194,4 @@ def test_saved_setup_and_export_keep_receipts_without_the_library(tmp_path):
         for item in expected["setup_snapshot"]["configuration"]["evidence"]
     ]
     exported_receipts = exported["configurations"][0]["configuration"]["evidence"]
-    assert [item["evidence_id"] for item in exported_receipts] == [
-        item["evidence_id"] for item in receipts
-    ]
+    assert exported_receipts == receipts
