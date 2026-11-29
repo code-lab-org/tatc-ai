@@ -930,7 +930,6 @@ def _orbit_view(
     ui: Optional[dict] = None,
 ) -> ToolResult:
     """Build a catalog orbit scene without inferring sensors or coverage."""
-    from tatc.schemas import GeneralPerturbationsOrbit
 
     start = parse_time_input(start_time).replace(tzinfo=timezone.utc)
     end = start + parse_duration(duration)

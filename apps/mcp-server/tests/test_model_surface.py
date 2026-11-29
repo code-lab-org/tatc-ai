@@ -28,6 +28,29 @@ def test_model_surface_matches_the_committed_snapshot():
     assert run_eval.snapshot_text(model_surface()) == SNAPSHOT.read_text()
 
 
+CONICAL_ANCHOR = "For a conical scanner,"
+POINTED_ANCHOR = "For a side-looking radar,"
+
+
+def test_server_instructions_describe_the_claim_form():
+    """Each workflow's guidance must name the claim form its schema requires."""
+    import src.server as server_module
+    from src.conical_config import ConicalConfiguration
+    from src.pointed_config import PointedConfiguration
+
+    for model in (ConicalConfiguration, PointedConfiguration):
+        schema = model.model_json_schema()
+        assert "source_claims" in schema.get("required", [])
+
+    text = server_module.SERVER_INSTRUCTIONS
+    conical_start = text.index(CONICAL_ANCHOR)
+    pointed_start = text.index(POINTED_ANCHOR)
+    assert conical_start < pointed_start
+    for workflow in (text[conical_start:pointed_start], text[pointed_start:]):
+        assert "source_claims" in workflow
+        assert "document_id@revision#excerpt_id" in workflow
+
+
 def test_harness_sends_the_pinned_surface(monkeypatch):
     import src.generic_coverage as gc
     import src.source_library as source_library

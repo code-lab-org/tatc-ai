@@ -28,6 +28,7 @@ from tatc.analysis import (
     reduce_observations,
 )
 from tatc.schemas import Instrument, Point, Satellite
+from tatc.utils import field_of_regard_to_swath_width
 
 from . import celestrak_client
 from .coverage_core import (
@@ -47,7 +48,6 @@ from .coverage_core import (
     _validate_bbox,
     _validate_omm_freshness,
     _validate_window_against_omm,
-    field_of_regard_to_swath_width,
 )
 from .geometry import (
     GeometryAssessment,

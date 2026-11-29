@@ -9,7 +9,7 @@ the union of those intervals, so unresolved time is never reported as a zero.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Sequence, Tuple
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 

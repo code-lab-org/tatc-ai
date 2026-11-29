@@ -16,9 +16,6 @@ import geopandas as gpd
 import pandas as pd
 from dateutil import parser as date_parser
 from pyproj import Geod
-from tatc.utils import (
-    field_of_regard_to_swath_width,
-)
 
 SHORT_WINDOW_MAX = timedelta(days=3)
 MAX_YEAR_WINDOW = timedelta(days=366)
