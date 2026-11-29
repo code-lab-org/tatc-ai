@@ -1,6 +1,6 @@
 {
   "accepted_setup": {
-    "configuration_digest": "d004582560218ee474324e7db8226c0f8a8b28805dc68b635d42be746f83a836",
+    "configuration_digest": "a3d9935ee3a982f8c5e730cbfe02731bca03409c180a3b9a6419befad64e018a",
     "evidence_note": "Viewing events are modeled access at grid-cell centers. This does not confirm an actual acquisition, cloud-free pixels, or usable imagery.",
     "limits": [
       "Modeled orbital access is not confirmation of an actual instrument acquisition.",
@@ -20,7 +20,7 @@
     ],
     "result_id": "<result>",
     "result_kind": "pointed_study",
-    "setup_revision": "sha256:f1ee1569ef22297198baba7966fa18e986914809f8cfa7f4028e8f36284e6f42",
+    "setup_revision": "sha256:af3807bcef22c3954c101376423d0e3546971e9d3ff72d21ca8c5f7c72b81122",
     "setup_snapshot": {
       "applicability": {
         "assumed_hours": 0.0,
@@ -707,7 +707,7 @@
           }
         ],
         "revision": "2026-10-30.1",
-        "schema_version": "pointed-configuration-v1",
+        "schema_version": "pointed-configuration-v2",
         "software": {
           "python": "3.12.3",
           "server": "tatc-ai-mcp-server",
@@ -805,7 +805,7 @@
           "setting": "configuration",
           "value": {
             "configuration_id": "sentinel-1c-c-sar-iw-fixed-view",
-            "digest": "d004582560218ee474324e7db8226c0f8a8b28805dc68b635d42be746f83a836",
+            "digest": "a3d9935ee3a982f8c5e730cbfe02731bca03409c180a3b9a6419befad64e018a",
             "revision": "2026-10-30.1"
           },
           "why": "Geometry, frames, evidence, interpolations, and approximations define the study."
@@ -1679,7 +1679,7 @@
     "acceptance": {
       "instruction": "Present the chosen source options, approximations, warnings, region, grid, window, and the modeled and unresolved dates. If they accept, call the pointed finish tool with this exact setup revision and accept_setup=true. An accepted applicability assumption is part of this revision. Any change to a consequential setting requires a new preparation and acceptance. A partial-date result must be described as partial, not complete.",
       "required": true,
-      "setup_revision": "sha256:f1ee1569ef22297198baba7966fa18e986914809f8cfa7f4028e8f36284e6f42"
+      "setup_revision": "sha256:af3807bcef22c3954c101376423d0e3546971e9d3ff72d21ca8c5f7c72b81122"
     },
     "applicability": {
       "assumed_hours": 0.0,
@@ -2122,7 +2122,7 @@
       "instrument": "C-SAR",
       "operating_mode": "IW",
       "revision": "2026-10-30.1",
-      "schema_version": "pointed-configuration-v1",
+      "schema_version": "pointed-configuration-v2",
       "software": {
         "python": "3.12.3",
         "server": "tatc-ai-mcp-server",
@@ -2176,7 +2176,7 @@
         "view_geometry": "frame"
       }
     },
-    "configuration_digest": "d004582560218ee474324e7db8226c0f8a8b28805dc68b635d42be746f83a836",
+    "configuration_digest": "a3d9935ee3a982f8c5e730cbfe02731bca03409c180a3b9a6419befad64e018a",
     "configuration_id": "sentinel-1c-c-sar-iw-fixed-view",
     "configuration_revision": "2026-10-30.1",
     "consequential_settings": [
@@ -2222,7 +2222,7 @@
         "setting": "configuration",
         "value": {
           "configuration_id": "sentinel-1c-c-sar-iw-fixed-view",
-          "digest": "d004582560218ee474324e7db8226c0f8a8b28805dc68b635d42be746f83a836",
+          "digest": "a3d9935ee3a982f8c5e730cbfe02731bca03409c180a3b9a6419befad64e018a",
           "revision": "2026-10-30.1"
         },
         "why": "Geometry, frames, evidence, interpolations, and approximations define the study."
@@ -2400,7 +2400,7 @@
       "Exactly one configuration and one spacecraft are evaluated in this increment; requested window length is 0.25 hours."
     ],
     "modeled_hours": 0.25,
-    "next_step": "Ask the researcher to accept this proposal. If accepted, call the pointed finish tool with draft_id, accepted_setup_revision set to 'sha256:f1ee1569ef22297198baba7966fa18e986914809f8cfa7f4028e8f36284e6f42', and accept_setup=true. Do not add legacy geometry arguments to the pointed finish call. Full evidence excerpts and rationales remain available through the study setup getter with this draft ID and setup revision.",
+    "next_step": "Ask the researcher to accept this proposal. If accepted, call the pointed finish tool with draft_id, accepted_setup_revision set to 'sha256:af3807bcef22c3954c101376423d0e3546971e9d3ff72d21ca8c5f7c72b81122', and accept_setup=true. Do not add legacy geometry arguments to the pointed finish call. Full evidence excerpts and rationales remain available through the study setup getter with this draft ID and setup revision.",
     "orbit_direction_filter": null,
     "registry_selection": {
       "base_revision": null,
@@ -2452,12 +2452,12 @@
         "satellite": "SENTINEL-1C"
       }
     ],
-    "setup_revision": "sha256:f1ee1569ef22297198baba7966fa18e986914809f8cfa7f4028e8f36284e6f42",
+    "setup_revision": "sha256:af3807bcef22c3954c101376423d0e3546971e9d3ff72d21ca8c5f7c72b81122",
     "snapshot": {
-      "configuration_digest": "d004582560218ee474324e7db8226c0f8a8b28805dc68b635d42be746f83a836",
+      "configuration_digest": "a3d9935ee3a982f8c5e730cbfe02731bca03409c180a3b9a6419befad64e018a",
       "draft_id": "<draft>",
       "retrieve_with": "get_study_setup",
-      "setup_revision": "sha256:f1ee1569ef22297198baba7966fa18e986914809f8cfa7f4028e8f36284e6f42",
+      "setup_revision": "sha256:af3807bcef22c3954c101376423d0e3546971e9d3ff72d21ca8c5f7c72b81122",
       "study_kind": "pointed"
     },
     "source_conflicts": [],

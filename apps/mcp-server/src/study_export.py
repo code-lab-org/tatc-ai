@@ -147,8 +147,13 @@ def _single_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
         prepare["configuration_id"] = payload.get("configuration_id")
         prepare["configuration_revision"] = payload.get("configuration_revision")
     else:
+        replay_configuration = payload.get("provenance", {}).get(
+            "replay_configuration"
+        )
         prepare["configuration"] = _replay_configuration(
-            setup.get("configuration")
+            replay_configuration
+            if replay_configuration is not None
+            else setup.get("configuration")
         )
     direction = setup.get("orbit_direction_filter")
     if direction:
@@ -172,6 +177,9 @@ def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
     rows, columns = payload.get("grid_shape", [None, None])
     configurations = []
     assumptions = []
+    replay_configurations = payload.get("provenance", {}).get(
+        "replay_configurations", {}
+    )
     for item in setup.get("configurations", []):
         selection = (
             {
@@ -179,7 +187,13 @@ def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "configuration_revision": item.get("configuration_revision"),
             }
             if item.get("registry_selection") is not None
-            else {"configuration": _replay_configuration(item.get("configuration"))}
+            else {
+                "configuration": _replay_configuration(
+                    replay_configurations.get(
+                        item.get("configuration_id"), item.get("configuration")
+                    )
+                )
+            }
         )
         if item.get("orbit_direction_filter"):
             selection["orbit_direction"] = item["orbit_direction_filter"]

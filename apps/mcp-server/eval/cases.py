@@ -930,7 +930,7 @@ def _conical_claims_prepared(prompted_configuration, expected_evidence, expected
     claim-form configuration exactly, the proposal must carry the
     evidence the server resolved from the fixture library (the prompt
     never states the authorities or locators, so an echoed claim cannot
-    pass), the snapshot must be normalized back to v1, and the reply
+    pass), the snapshot must be normalized to v2, and the reply
     must name the configuration.
     """
     import jsonschema
@@ -964,7 +964,7 @@ def _conical_claims_prepared(prompted_configuration, expected_evidence, expected
             unchanged = prepared.args.get("configuration") == prompted_configuration
             snapshot = prepared.parsed.get("configuration") or {}
             normalized = (
-                snapshot.get("schema_version") == "conical-configuration-v1"
+                snapshot.get("schema_version") == CLAIM_SCHEMA_VERSION
             )
             evidence = snapshot.get("evidence") or []
             resolved = all(

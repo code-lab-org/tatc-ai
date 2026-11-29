@@ -21,7 +21,7 @@ from tatc.schemas import (
 )
 from tatc.utils import NadirReference, VelocityFrame
 
-from .conical_config import ConicalConfiguration
+from .conical_config import ConicalConfiguration, configuration_from_snapshot
 from .software import software_versions
 from .tatc_integration import create_orbit_from_omm
 
@@ -166,7 +166,7 @@ def collect_cell_events(task: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     The task is a plain dictionary so a spawned worker can pickle it.
     """
-    configuration = ConicalConfiguration.model_validate(task["configuration"])
+    configuration = configuration_from_snapshot(task["configuration"])
     mapped = build_conical_satellite(configuration, task["omm_records"])
     point = Point(
         id=int(task["cell_id"]),

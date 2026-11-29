@@ -10,6 +10,7 @@ available without automatic promotion.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
@@ -18,14 +19,19 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
-from .source_library import SourceClaim, resolve_claim_form
+from .source_library import (
+    RESOLVED_CONFIGURATION_CONTEXT,
+    SourceClaim,
+    resolve_claims,
+)
 
-SCHEMA_VERSION = "conical-configuration-v1"
-CLAIM_SCHEMA_VERSION = "conical-configuration-v2"
+SCHEMA_VERSION = "conical-configuration-v2"
 GeometryParameter = Literal[
     "geometry.cone_angle",
     "geometry.scan_center_azimuth",
@@ -353,7 +359,7 @@ class ConicalGeometry(_StrictModel):
 class ConicalConfiguration(_StrictModel):
     """One complete, sourced conical configuration."""
 
-    schema_version: Literal[SCHEMA_VERSION, CLAIM_SCHEMA_VERSION] = SCHEMA_VERSION
+    schema_version: Literal[SCHEMA_VERSION] = SCHEMA_VERSION
     configuration_id: str = Field(min_length=1)
     revision: str = Field(min_length=1)
     instrument: str = Field(min_length=1)
@@ -371,8 +377,8 @@ class ConicalConfiguration(_StrictModel):
         ),
     )
     geometry: ConicalGeometry
-    evidence: List[SourceEvidence] = Field(default_factory=list)
-    source_claims: Optional[List[SourceClaim]] = Field(default=None, exclude=True)
+    evidence: SkipJsonSchema[List[SourceEvidence]] = Field(default_factory=list)
+    source_claims: List[SourceClaim] = Field(exclude=True)
     source_revision: SourceRevision
     interpretation: Interpretation
     approximation_status: Literal["supported", "approximate", "limited"]
@@ -382,12 +388,12 @@ class ConicalConfiguration(_StrictModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _resolve_claims(cls, data: Any) -> Any:
-        return resolve_claim_form(
-            data,
-            schema_version=SCHEMA_VERSION,
-            claim_schema_version=CLAIM_SCHEMA_VERSION,
-        )
+    def _resolve_claims(cls, data: Any, info: ValidationInfo) -> Any:
+        if (info.context or {}).get("resolved_configuration"):
+            if isinstance(data, Mapping):
+                data = {**data, "source_claims": data.get("source_claims") or []}
+            return data
+        return resolve_claims(data, schema_version=SCHEMA_VERSION)
 
     @model_validator(mode="before")
     @classmethod
@@ -403,9 +409,7 @@ class ConicalConfiguration(_StrictModel):
     @model_validator(mode="after")
     def _check_references(self) -> "ConicalConfiguration":
         if not self.evidence:
-            raise ValueError(
-                "configuration requires inline evidence or source_claims"
-            )
+            raise ValueError("configuration requires resolved source_claims")
         evidence_ids = [item.evidence_id for item in self.evidence]
         if len(evidence_ids) != len(set(evidence_ids)):
             raise ValueError("evidence contains duplicate evidence_id values")
@@ -657,4 +661,6 @@ def configuration_from_snapshot(snapshot: Dict[str, Any]) -> ConicalConfiguratio
         for key, value in snapshot.items()
         if key not in ("tatc_mapping", "software")
     }
-    return ConicalConfiguration.model_validate(data)
+    return ConicalConfiguration.model_validate(
+        data, context=RESOLVED_CONFIGURATION_CONTEXT
+    )

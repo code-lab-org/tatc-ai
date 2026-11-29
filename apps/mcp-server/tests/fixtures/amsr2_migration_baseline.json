@@ -536,7 +536,7 @@
     "acceptance": {
       "instruction": "Present the chosen source options, approximations, warnings, region, grid, window, and the modeled and unresolved dates. If they accept, call the conical finish tool with this exact setup revision and accept_setup=true. An accepted applicability assumption is part of this revision. Any change to a consequential setting requires a new preparation and acceptance. A partial-date result must be described as partial, not complete.",
       "required": true,
-      "setup_revision": "sha256:99389bc6ae515f283699ad467858c91428ca254991558776cf3b6ab34aceafa7"
+      "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52"
     },
     "applicability": {
       "assumed_hours": 0.0,
@@ -792,7 +792,7 @@
       "instrument": "AMSR2",
       "operating_mode": "conical_scan_40_rpm_product_sector",
       "revision": "2026-10-27.1",
-      "schema_version": "conical-configuration-v1",
+      "schema_version": "conical-configuration-v2",
       "software": {
         "python": "3.12.3",
         "server": "tatc-ai-mcp-server",
@@ -848,7 +848,7 @@
         "velocity_frame_source": "tatc.schemas.Attitude(velocity_frame=...) on the satellite; the instrument inherits the body frame and does not set its own."
       }
     },
-    "configuration_digest": "d65a377fea54603b2d134bb85cc5436efed5c5b48d0590844f613ade2e256124",
+    "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
     "configuration_id": "amsr2-gcom-w1-conical-product-sector",
     "configuration_revision": "2026-10-27.1",
     "consequential_settings": [
@@ -894,7 +894,7 @@
         "setting": "configuration",
         "value": {
           "configuration_id": "amsr2-gcom-w1-conical-product-sector",
-          "digest": "d65a377fea54603b2d134bb85cc5436efed5c5b48d0590844f613ade2e256124",
+          "digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
           "revision": "2026-10-27.1"
         },
         "why": "Geometry, frames, evidence, interpolations, and approximations define the study."
@@ -1106,7 +1106,7 @@
       "Exactly one configuration and one spacecraft are evaluated in this increment; requested window length is 1.0 hours."
     ],
     "modeled_hours": 1.0,
-    "next_step": "Ask the researcher to accept this proposal. If accepted, call the conical finish tool with draft_id, accepted_setup_revision set to 'sha256:99389bc6ae515f283699ad467858c91428ca254991558776cf3b6ab34aceafa7', and accept_setup=true. Do not add legacy geometry arguments to the conical finish call. Full evidence excerpts and rationales remain available through the study setup getter with this draft ID and setup revision.",
+    "next_step": "Ask the researcher to accept this proposal. If accepted, call the conical finish tool with draft_id, accepted_setup_revision set to 'sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52', and accept_setup=true. Do not add legacy geometry arguments to the conical finish call. Full evidence excerpts and rationales remain available through the study setup getter with this draft ID and setup revision.",
     "orbit_direction_filter": null,
     "registry_selection": {
       "base_revision": null,
@@ -1165,12 +1165,12 @@
         "satellite": "GCOM-W1 (SHIZUKU)"
       }
     ],
-    "setup_revision": "sha256:99389bc6ae515f283699ad467858c91428ca254991558776cf3b6ab34aceafa7",
+    "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
     "snapshot": {
-      "configuration_digest": "d65a377fea54603b2d134bb85cc5436efed5c5b48d0590844f613ade2e256124",
+      "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
       "draft_id": "<draft>",
       "retrieve_with": "get_study_setup",
-      "setup_revision": "sha256:99389bc6ae515f283699ad467858c91428ca254991558776cf3b6ab34aceafa7",
+      "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
       "study_kind": "conical"
     },
     "source_conflicts": [
@@ -1304,7 +1304,7 @@
     "window_start_utc": "2026-10-05T00:00:00Z"
   },
   "accepted_setup": {
-    "configuration_digest": "d65a377fea54603b2d134bb85cc5436efed5c5b48d0590844f613ade2e256124",
+    "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
     "evidence_note": "Viewing events are modeled access at grid-cell centers. This does not confirm an actual acquisition, cloud-free pixels, or usable imagery.",
     "limits": [
       "Modeled orbital access is not confirmation of an actual instrument acquisition.",
@@ -1324,7 +1324,7 @@
     ],
     "result_id": "<result>",
     "result_kind": "conical_study",
-    "setup_revision": "sha256:99389bc6ae515f283699ad467858c91428ca254991558776cf3b6ab34aceafa7",
+    "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
     "setup_snapshot": {
       "applicability": {
         "assumed_hours": 0.0,
@@ -1708,7 +1708,7 @@
         },
         "operating_mode": "conical_scan_40_rpm_product_sector",
         "revision": "2026-10-27.1",
-        "schema_version": "conical-configuration-v1",
+        "schema_version": "conical-configuration-v2",
         "software": {
           "python": "3.12.3",
           "server": "tatc-ai-mcp-server",
@@ -1918,7 +1918,7 @@
           "setting": "configuration",
           "value": {
             "configuration_id": "amsr2-gcom-w1-conical-product-sector",
-            "digest": "d65a377fea54603b2d134bb85cc5436efed5c5b48d0590844f613ade2e256124",
+            "digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
             "revision": "2026-10-27.1"
           },
           "why": "Geometry, frames, evidence, interpolations, and approximations define the study."

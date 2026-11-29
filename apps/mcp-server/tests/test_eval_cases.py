@@ -1678,7 +1678,7 @@ def test_claims_case_config_resolves_through_the_fixture_library(monkeypatch):
         copy.deepcopy(CONICAL_CLAIMS_CONFIG)
     )
 
-    assert resolved.schema_version == "conical-configuration-v1"
+    assert resolved.schema_version == "conical-configuration-v2"
     assert "source_claims" not in resolved.model_dump(mode="json")
     records = resolved.model_dump(mode="json")["evidence"]
     assert len(records) == 1
@@ -1702,7 +1702,7 @@ def test_claims_case_requires_the_claim_form_and_resolved_evidence(monkeypatch):
         copy.deepcopy(CONICAL_CLAIMS_CONFIG)
     )
     proposal_configuration = {
-        "schema_version": "conical-configuration-v1",
+        "schema_version": "conical-configuration-v2",
         "evidence": _compact_evidence(resolved.model_dump(mode="json")["evidence"]),
     }
     assert proposal_configuration["evidence"] == eval_cases._claims_expected_evidence()
@@ -1767,13 +1767,11 @@ def test_claims_case_requires_the_claim_form_and_resolved_evidence(monkeypatch):
     assert not checks["configuration_unchanged"]
     assert not all(checks.values())
 
-    # A model that converted the claims to inline evidence, the form the
-    # advertised schema required before the advertised-schema fix, fails
-    # the unchanged-configuration check even though the server accepts
-    # the result.
+    # A model that converted the claims to inline evidence fails the
+    # unchanged-configuration check; the retired form is not accepted.
     inline = copy.deepcopy(CONICAL_CLAIMS_CONFIG)
     inline.pop("source_claims")
-    inline["schema_version"] = "conical-configuration-v1"
+    inline["schema_version"] = "conical-configuration-v2"
     inline["evidence"] = resolved.model_dump(mode="json")["evidence"]
     trace = _trace(inline, proposal_configuration, "The proposal is ready.")
     checks = case.checks(trace, clock)
@@ -1783,7 +1781,7 @@ def test_claims_case_requires_the_claim_form_and_resolved_evidence(monkeypatch):
     # A proposal that echoes the claims instead of resolving them through
     # the library fails the resolution check.
     unresolved = {
-        "schema_version": "conical-configuration-v1",
+        "schema_version": "conical-configuration-v2",
         "evidence": CONICAL_CLAIMS_CONFIG["source_claims"],
     }
     trace = _trace(

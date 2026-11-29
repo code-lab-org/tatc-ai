@@ -36,6 +36,21 @@ _REFERENCE = re.compile(
 )
 
 
+def parse_reference(reference: str) -> tuple[str, str, str]:
+    """Split a claim reference into its document, revision, and excerpt IDs."""
+    match = _REFERENCE.fullmatch(reference)
+    if match is None:
+        raise ValueError(
+            "source must be 'document_id@revision#excerpt_id', "
+            f"got {reference!r}"
+        )
+    return (
+        match.group("document_id"),
+        match.group("revision"),
+        match.group("excerpt_id"),
+    )
+
+
 class _StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -106,11 +121,7 @@ class SourceClaim(_StrictModel):
     @field_validator("source")
     @classmethod
     def _check_reference(cls, value: str) -> str:
-        if not _REFERENCE.match(value):
-            raise ValueError(
-                "source must be 'document_id@revision#excerpt_id', "
-                f"got {value!r}"
-            )
+        parse_reference(value)
         return value
 
 
@@ -121,16 +132,13 @@ class SourceLibrary:
     documents: Dict[tuple[str, str], SourceDocument]
 
     def resolve(self, claim: SourceClaim) -> Dict[str, Any]:
-        match = _REFERENCE.match(claim.source)
-        if match is None:
-            raise ValueError(f"malformed source reference {claim.source!r}")
-        key = (match.group("document_id"), match.group("revision"))
+        document_id, revision, excerpt_id = parse_reference(claim.source)
+        key = (document_id, revision)
         document = self.documents.get(key)
         if document is None:
             raise ValueError(
                 f"no document revision {key[0]!r}@{key[1]!r} exists in the source library"
             )
-        excerpt_id = match.group("excerpt_id")
         excerpt = next(
             (item for item in document.excerpts if item.excerpt_id == excerpt_id),
             None,
@@ -205,49 +213,41 @@ def load_source_library(root: Path | None = None) -> SourceLibrary:
     return SourceLibrary(documents=documents)
 
 
-def resolve_claim_form(
+def resolve_claims(
     data: Any,
     *,
     schema_version: str,
-    claim_schema_version: str,
 ) -> Any:
-    """Replace a configuration's claims with resolved evidence records.
+    """Replace a configuration's source claims with resolved evidence records.
 
-    The claim form has its own schema version. A record carries either inline
-    evidence or claims, never both. Data without claims is returned unchanged.
+    Inline evidence is retired. Every reviewed or study-specific configuration
+    must cite the source library through ``source_claims``.
     """
     if not isinstance(data, Mapping):
         return data
     data = dict(data)
-    if "evidence" in data and "source_claims" in data:
-        identifier = data.get("configuration_id") or "<unknown>"
-        revision = data.get("revision") or "<unknown>"
-        raise ValueError(
-            f"Configuration {identifier!r} revision {revision!r} carries both "
-            "inline evidence and source_claims; keep exactly one form"
-        )
     identifier = data.get("configuration_id") or "<unknown>"
     revision = data.get("revision") or "<unknown>"
-    version = data.get("schema_version")
-    claims = data.get("source_claims")
-    if claims is None:
-        if version == claim_schema_version:
-            raise ValueError(
-                f"Configuration {identifier!r} revision {revision!r} uses "
-                f"{claim_schema_version!r} without source_claims; add claims or "
-                f"use {schema_version!r}"
-            )
-        return data
-    if version != claim_schema_version:
+    if "evidence" in data:
         raise ValueError(
-            f"Configuration {identifier!r} revision {revision!r} has "
-            f"source_claims but schema_version {version!r}; claims require "
-            f"{claim_schema_version!r}"
+            f"Configuration {identifier!r} revision {revision!r} carries inline "
+            "evidence, which is retired; cite each source with source_claims "
+            "using 'document_id@revision#excerpt_id'"
         )
+    version = data.get("schema_version")
+    if version != schema_version:
+        raise ValueError(
+            f"Configuration {identifier!r} revision {revision!r} uses "
+            f"schema_version {version!r}; only {schema_version!r} is supported. "
+            "Cite each source with source_claims using "
+            "'document_id@revision#excerpt_id'"
+        )
+    claims = data.get("source_claims")
     if not isinstance(claims, list) or not claims:
         raise ValueError(
             f"Configuration {identifier!r} revision {revision!r} has no usable "
-            "source_claims; supply at least one claim or use inline evidence"
+            "source_claims; cite each source with source_claims using "
+            "'document_id@revision#excerpt_id'"
         )
     parsed: List[SourceClaim] = []
     for raw_claim in claims:
@@ -276,7 +276,9 @@ def resolve_claim_form(
                 f"{claim.evidence_id!r} cannot resolve {claim.source!r}: {exc}"
             ) from exc
     resolved_data = dict(data)
-    resolved_data.pop("source_claims")
-    resolved_data["schema_version"] = schema_version
+    resolved_data["source_claims"] = parsed
     resolved_data["evidence"] = resolved
     return resolved_data
+
+
+RESOLVED_CONFIGURATION_CONTEXT = {"resolved_configuration": True}
