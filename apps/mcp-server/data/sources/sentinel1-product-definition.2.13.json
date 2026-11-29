@@ -1,0 +1,17 @@
+{
+  "schema_version": "source-library-v1",
+  "document_id": "sentinel1-product-definition",
+  "revision": "2.13",
+  "authority": "European Space Agency / Copernicus Sentinel-1 Mission",
+  "title": "Sentinel-1 Product Definition",
+  "url": "https://sentiwiki.copernicus.eu/__attachments/a_343020cd67157ee306363c81c9963d6e0ed60b436ea1d5e9bace1595d8ab40b9/S1-RS-MDA-52-7440_Sentinel-1-Product-Definition-v2.13.pdf?cb=9d5ad6f78060502a54f924a898f08f45",
+  "document_revision": "S1-RS-MDA-52-7440, revision 2.13, 2026-07-30",
+  "retrieved_at_utc": "2026-10-30T16:17:10Z",
+  "excerpts": [
+    {
+      "excerpt_id": "iw-product-tables",
+      "locator": "Tables 3-1, 3-4 and 3-5",
+      "text": "C-SAR operates at 5.405 GHz, looks right, and has a 0.23-degree azimuth antenna beam width. IW has at least 250 km ground swath, three TOPSAR subswaths and azimuth steering of plus or minus 0.6 degrees. The product gives separate off-nadir and incidence ranges for IW1/IW2/IW3 at reference altitudes near 698 km and 726 km. The attitude section specifies zero-Doppler orientation and roll steering around a 711.7 km reference altitude."
+    }
+  ]
+}

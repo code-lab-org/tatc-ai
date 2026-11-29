@@ -123,6 +123,36 @@ def _synthetic_conical():
     }
 
 
+def _synthetic_pointed():
+    """A pointed inline-evidence record with synthetic sources.
+
+    Geometry follows the reviewed Sentinel-1C values, but every source text is
+    replaced so inline-versus-claims tests do not depend on the reviewed
+    library documents.
+    """
+    record = PointedConfiguration.model_validate_json(
+        SENTINEL.read_text(encoding="utf-8")
+    ).portable()
+    record["configuration_id"] = "synthetic-pointed-inline"
+    record["revision"] = "fixture-1"
+    record["evidence"] = [
+        {
+            "evidence_id": item["evidence_id"],
+            "authority": "Synthetic test source",
+            "title": f"Synthetic pointed source {index}",
+            "url": f"https://example.invalid/synthetic-pointed-{index}",
+            "document_revision": "fixture-1",
+            "locator": f"synthetic locator {index}",
+            "excerpt": f"The synthetic record supplies pointed evidence {index}.",
+            "retrieved_at_utc": "2026-10-30T00:00:00Z",
+            "interpretation": f"Synthetic interpretation {index} for claim tests.",
+            "supports": item["supports"],
+        }
+        for index, item in enumerate(record["evidence"], start=1)
+    ]
+    return record
+
+
 def _group_key(item):
     return (
         item["authority"],
@@ -209,11 +239,7 @@ def _call(name, arguments):
     "record,model,claim_version",
     [
         (_synthetic_conical(), ConicalConfiguration, CONICAL_CLAIM_VERSION),
-        (
-            json.loads(SENTINEL.read_text(encoding="utf-8")),
-            PointedConfiguration,
-            POINTED_CLAIM_VERSION,
-        ),
+        (_synthetic_pointed(), PointedConfiguration, POINTED_CLAIM_VERSION),
     ],
 )
 def test_claims_resolve_to_the_same_evidence(
@@ -438,11 +464,7 @@ def test_prepare_conical_study_accepts_claims_at_the_tool_boundary(
 def test_prepare_pointed_study_accepts_claims_at_the_tool_boundary(
     tmp_path, monkeypatch
 ):
-    raw, _ = _claims_record(
-        json.loads(SENTINEL.read_text(encoding="utf-8")),
-        tmp_path,
-        POINTED_CLAIM_VERSION,
-    )
+    raw, _ = _claims_record(_synthetic_pointed(), tmp_path, POINTED_CLAIM_VERSION)
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     error, text, _ = _call(
@@ -464,11 +486,7 @@ def test_prepare_pointed_study_accepts_claims_at_the_tool_boundary(
     "record,model,claim_version",
     [
         (_synthetic_conical(), ConicalConfiguration, CONICAL_CLAIM_VERSION),
-        (
-            json.loads(SENTINEL.read_text(encoding="utf-8")),
-            PointedConfiguration,
-            POINTED_CLAIM_VERSION,
-        ),
+        (_synthetic_pointed(), PointedConfiguration, POINTED_CLAIM_VERSION),
     ],
 )
 def test_advertised_schema_accepts_both_forms(
@@ -598,6 +616,9 @@ def test_reviewed_records_resolve_their_source_evidence():
     assert len(raw_conical["source_claims"]) == 11
     assert len(first.evidence) == 11
     assert first.evidence[0].title == "Conical Scanner Validation: AMSR2"
-    assert "source_claims" not in raw_pointed
-    assert len(raw_pointed["evidence"]) == 4
+    assert raw_pointed["schema_version"] == POINTED_CLAIM_VERSION
+    assert "evidence" not in raw_pointed
+    assert len(raw_pointed["source_claims"]) == 4
     assert len(second.evidence) == 4
+    assert second.evidence[0].title == "Side-Looking SAR Validation: Sentinel-1C"
+    assert second.evidence[1].title == "Sentinel-1 Product Definition"
