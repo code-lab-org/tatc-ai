@@ -250,7 +250,7 @@ def test_claims_resolve_to_the_same_evidence(
     resolved = model.model_validate(raw)
 
     assert resolved.evidence == expected
-    assert resolved.schema_version == model.model_fields["schema_version"].default
+    assert resolved.schema_version == schema_version
     assert "source_claims" not in resolved.model_dump(mode="json")
 
 

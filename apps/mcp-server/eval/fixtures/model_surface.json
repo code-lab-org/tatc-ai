@@ -1643,10 +1643,10 @@
                     },
                     "schema_version": {
                       "const": "conical-configuration-v2",
-                      "default": "conical-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
                       "items": {
                         "additionalProperties": false,
                         "description": "A configuration's use of one excerpt.",
@@ -1660,6 +1660,7 @@
                             "type": "string"
                           },
                           "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
                             "minLength": 1,
                             "type": "string"
                           },
@@ -1677,6 +1678,7 @@
                         ],
                         "type": "object"
                       },
+                      "minItems": 1,
                       "type": "array"
                     },
                     "source_conflicts": {
@@ -1910,6 +1912,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -1918,10 +1921,10 @@
                     "channel",
                     "applicability",
                     "geometry",
-                    "source_claims",
                     "source_revision",
                     "interpretation",
-                    "approximation_status"
+                    "approximation_status",
+                    "source_claims"
                   ],
                   "type": "object"
                 },
@@ -2463,10 +2466,10 @@
                     },
                     "schema_version": {
                       "const": "conical-configuration-v2",
-                      "default": "conical-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
                       "items": {
                         "additionalProperties": false,
                         "description": "A configuration's use of one excerpt.",
@@ -2480,6 +2483,7 @@
                             "type": "string"
                           },
                           "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
                             "minLength": 1,
                             "type": "string"
                           },
@@ -2497,6 +2501,7 @@
                         ],
                         "type": "object"
                       },
+                      "minItems": 1,
                       "type": "array"
                     },
                     "source_conflicts": {
@@ -2730,6 +2735,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -2738,10 +2744,10 @@
                     "channel",
                     "applicability",
                     "geometry",
-                    "source_claims",
                     "source_revision",
                     "interpretation",
-                    "approximation_status"
+                    "approximation_status",
+                    "source_claims"
                   ],
                   "type": "object"
                 },
@@ -3973,10 +3979,10 @@
                     },
                     "schema_version": {
                       "const": "pointed-configuration-v2",
-                      "default": "pointed-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
                       "items": {
                         "additionalProperties": false,
                         "description": "A configuration's use of one excerpt.",
@@ -3990,6 +3996,7 @@
                             "type": "string"
                           },
                           "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
                             "minLength": 1,
                             "type": "string"
                           },
@@ -4007,6 +4014,7 @@
                         ],
                         "type": "object"
                       },
+                      "minItems": 1,
                       "type": "array"
                     },
                     "source_conflicts": {
@@ -4240,6 +4248,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -4248,14 +4257,14 @@
                     "channel",
                     "applicability",
                     "geometry",
-                    "source_claims",
                     "source_revision",
                     "interpretation",
                     "approximation_status",
                     "approximations",
                     "reference_cases",
                     "mission_reference_checks",
-                    "geometry_checks"
+                    "geometry_checks",
+                    "source_claims"
                   ],
                   "type": "object"
                 },

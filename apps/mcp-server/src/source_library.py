@@ -114,7 +114,13 @@ class SourceClaim(_StrictModel):
     """A configuration's use of one excerpt."""
 
     evidence_id: str = Field(min_length=1)
-    source: str = Field(min_length=1)
+    source: str = Field(
+        min_length=1,
+        description=(
+            "Reference to a library excerpt: "
+            "'document_id@revision#excerpt_id'."
+        ),
+    )
     interpretation: str = Field(min_length=1)
     supports: List[str] = Field(default_factory=list)
 
@@ -282,3 +288,18 @@ def resolve_claims(
 
 
 RESOLVED_CONFIGURATION_CONTEXT = {"resolved_configuration": True}
+
+
+def require_claim_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
+    """Mark ``source_claims`` required in a configuration's JSON schema.
+
+    The field keeps a default so a resolved snapshot without library pointers
+    can be revalidated, but the published input schema must require claims.
+    """
+    required = schema.setdefault("required", [])
+    if "source_claims" not in required:
+        required.append("source_claims")
+    claims = schema.get("properties", {}).get("source_claims")
+    if isinstance(claims, dict):
+        claims["minItems"] = 1
+    return schema

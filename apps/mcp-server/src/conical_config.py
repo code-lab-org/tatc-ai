@@ -23,11 +23,13 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic.json_schema import SkipJsonSchema
+from pydantic.json_schema import GetJsonSchemaHandler, JsonSchemaValue, SkipJsonSchema
+from pydantic_core import CoreSchema
 
 from .source_library import (
     RESOLVED_CONFIGURATION_CONTEXT,
     SourceClaim,
+    require_claim_schema,
     resolve_claims,
 )
 
@@ -359,7 +361,7 @@ class ConicalGeometry(_StrictModel):
 class ConicalConfiguration(_StrictModel):
     """One complete, sourced conical configuration."""
 
-    schema_version: Literal[SCHEMA_VERSION] = SCHEMA_VERSION
+    schema_version: Literal[SCHEMA_VERSION]
     configuration_id: str = Field(min_length=1)
     revision: str = Field(min_length=1)
     instrument: str = Field(min_length=1)
@@ -378,7 +380,14 @@ class ConicalConfiguration(_StrictModel):
     )
     geometry: ConicalGeometry
     evidence: SkipJsonSchema[List[SourceEvidence]] = Field(default_factory=list)
-    source_claims: List[SourceClaim] = Field(exclude=True)
+    source_claims: List[SourceClaim] = Field(
+        default_factory=list,
+        exclude=True,
+        description=(
+            "Sourced claims for this configuration. Each source is "
+            "'document_id@revision#excerpt_id' in the shared source library."
+        ),
+    )
     source_revision: SourceRevision
     interpretation: Interpretation
     approximation_status: Literal["supported", "approximate", "limited"]
@@ -386,12 +395,16 @@ class ConicalConfiguration(_StrictModel):
     source_conflicts: List[SourceConflict] = Field(default_factory=list)
     geometry_checks: List[GeometryCheck] = Field(default_factory=list)
 
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return require_claim_schema(handler(core_schema))
+
     @model_validator(mode="before")
     @classmethod
     def _resolve_claims(cls, data: Any, info: ValidationInfo) -> Any:
         if (info.context or {}).get("resolved_configuration"):
-            if isinstance(data, Mapping):
-                data = {**data, "source_claims": data.get("source_claims") or []}
             return data
         return resolve_claims(data, schema_version=SCHEMA_VERSION)
 

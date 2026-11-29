@@ -1194,14 +1194,14 @@ def _resolve_mixed_configuration(selection: Any) -> Tuple[
     if not isinstance(raw, dict):
         raise ValueError("A study-specific configuration must be an object")
     version = raw.get("schema_version")
-    expected = {
-        SCHEMA_VERSION: ConicalConfiguration,
-        POINTED_SCHEMA_VERSION: PointedConfiguration,
-    }.get(version)
-    if expected is None:
+    if isinstance(version, str) and version.startswith("conical-configuration-"):
+        expected = ConicalConfiguration
+    elif isinstance(version, str) and version.startswith("pointed-configuration-"):
+        expected = PointedConfiguration
+    else:
         raise ValueError(
             f"Unsupported mixed configuration schema_version {version!r}; use a "
-            "supported conical or pointed configuration."
+            "claim-form conical or pointed configuration."
         )
     try:
         return expected.model_validate(raw), None, direction

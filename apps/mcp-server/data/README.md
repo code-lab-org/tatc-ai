@@ -60,4 +60,5 @@ It lists every source-library document with the configurations and evidence IDs
 that cite it. A claim that names a missing document revision or excerpt exits
 nonzero with the configuration, revision, and reference. An uncited document is
 reported under `UNCITED` but does not fail. Use `--data-dir` and `--sources-dir`
-to check another tree.
+to check another tree, and repeat `--configuration path/to/study.json` to check
+study-specific files that are not in the reviewed registry.

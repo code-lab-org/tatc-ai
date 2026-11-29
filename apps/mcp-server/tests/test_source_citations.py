@@ -154,6 +154,78 @@ def test_uncited_document_is_reported_without_failing(tmp_path, capsys):
     assert "test-config@fixture-1: test-evidence" in output.out
 
 
+def test_registered_inline_configuration_fails(tmp_path):
+    inline = _configuration()
+    inline.pop("source_claims")
+    inline["evidence"] = [
+        {
+            "evidence_id": "test-evidence",
+            "authority": "Test authority",
+            "title": "Test document",
+            "url": "https://example.invalid/doc-1",
+            "document_revision": "test-1",
+            "locator": "test",
+            "excerpt": "Test text.",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "interpretation": "Test interpretation.",
+            "supports": ["geometry.cone_angle"],
+        }
+    ]
+    data, sources = _write_tree(tmp_path, [_document("doc-1")], [inline])
+
+    with pytest.raises(checker.SourceCitationError) as error:
+        checker.check_source_citations(data, sources)
+
+    text = str(error.value)
+    assert "test-config" in text
+    assert "fixture-1" in text
+    assert "inline evidence" in text
+    assert "source_claims" in text
+
+
+def test_missing_data_dir_fails(tmp_path):
+    sources = tmp_path / "sources"
+    sources.mkdir()
+
+    with pytest.raises(checker.SourceCitationError, match="No registry manifest"):
+        checker.check_source_citations(tmp_path / "missing", sources)
+
+
+def test_study_specific_configuration_is_checked(tmp_path):
+    data, sources = _write_tree(tmp_path, [_document("doc-1")], [])
+    study = tmp_path / "study.json"
+    study.write_text(
+        json.dumps(_configuration(source="missing@rev-1#ex-01")),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(checker.SourceCitationError) as error:
+        checker.check_source_citations(data, sources, [study])
+
+    assert "test-config" in str(error.value)
+    assert "missing@rev-1#ex-01" in str(error.value)
+
+
+def test_explicit_configuration_without_a_registry(tmp_path):
+    sources = tmp_path / "sources"
+    sources.mkdir()
+    (sources / "doc-1.json").write_text(
+        json.dumps(_document("doc-1")), encoding="utf-8"
+    )
+    study = tmp_path / "study.json"
+    study.write_text(json.dumps(_configuration()), encoding="utf-8")
+
+    report = checker.check_source_citations(
+        tmp_path / "missing-data", sources, [study]
+    )
+
+    assert report["documents"][0]["document_id"] == "doc-1"
+    assert report["documents"][0]["citations"][0]["configuration_id"] == (
+        "test-config"
+    )
+    assert report["uncited_documents"] == []
+
+
 def test_cli_exit_status_is_nonzero_for_a_dangling_claim(tmp_path, capsys):
     data, sources = _write_tree(
         tmp_path,

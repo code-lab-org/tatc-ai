@@ -7,7 +7,12 @@ from collections.abc import Mapping
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, ValidationError, ValidationInfo, model_validator
-from pydantic.json_schema import SkipJsonSchema
+from pydantic.json_schema import (
+    GetJsonSchemaHandler,
+    JsonSchemaValue,
+    SkipJsonSchema,
+)
+from pydantic_core import CoreSchema
 
 from .conical_config import (
     Angle,
@@ -26,6 +31,7 @@ from .conical_config import (
 from .source_library import (
     RESOLVED_CONFIGURATION_CONTEXT,
     SourceClaim,
+    require_claim_schema,
     resolve_claims,
 )
 
@@ -386,7 +392,7 @@ class PointedGeometryCheck(_StrictModel):
 class PointedConfiguration(_StrictModel):
     """One complete, sourced pointed-instrument configuration."""
 
-    schema_version: Literal[SCHEMA_VERSION] = SCHEMA_VERSION
+    schema_version: Literal[SCHEMA_VERSION]
     configuration_id: str = Field(min_length=1)
     revision: str = Field(min_length=1)
     instrument: str = Field(min_length=1)
@@ -405,7 +411,14 @@ class PointedConfiguration(_StrictModel):
     )
     geometry: PointedGeometry
     evidence: SkipJsonSchema[List[SourceEvidence]] = Field(default_factory=list)
-    source_claims: List[SourceClaim] = Field(exclude=True)
+    source_claims: List[SourceClaim] = Field(
+        default_factory=list,
+        exclude=True,
+        description=(
+            "Sourced claims for this configuration. Each source is "
+            "'document_id@revision#excerpt_id' in the shared source library."
+        ),
+    )
     source_revision: SourceRevision
     interpretation: Interpretation
     approximation_status: Literal["approximate", "limited"]
@@ -415,12 +428,16 @@ class PointedConfiguration(_StrictModel):
     mission_reference_checks: List[MissionReferenceCheck] = Field(min_length=1)
     geometry_checks: List[PointedGeometryCheck] = Field(min_length=1)
 
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return require_claim_schema(handler(core_schema))
+
     @model_validator(mode="before")
     @classmethod
     def _resolve_claims(cls, data: Any, info: ValidationInfo) -> Any:
         if (info.context or {}).get("resolved_configuration"):
-            if isinstance(data, Mapping):
-                data = {**data, "source_claims": data.get("source_claims") or []}
             return data
         return resolve_claims(data, schema_version=SCHEMA_VERSION)
 
