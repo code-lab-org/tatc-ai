@@ -303,7 +303,9 @@ def test_missing_document_revision_names_the_claim(tmp_path, monkeypatch):
 
     message = str(error.value)
     assert raw["configuration_id"] in message
+    assert raw["revision"] in message
     assert raw["source_claims"][0]["evidence_id"] in message
+    assert raw["source_claims"][0]["source"] in message
     assert "missing@rev-1" in message
 
 
@@ -312,8 +314,15 @@ def test_missing_excerpt_names_the_reference(tmp_path, monkeypatch):
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["source_claims"][0]["source"] = "doc-1@rev-1#ex-99"
 
-    with pytest.raises(ValueError, match="ex-99"):
+    with pytest.raises(ValueError) as error:
         ConicalConfiguration.model_validate(raw)
+
+    message = str(error.value)
+    assert raw["configuration_id"] in message
+    assert raw["revision"] in message
+    assert raw["source_claims"][0]["evidence_id"] in message
+    assert raw["source_claims"][0]["source"] in message
+    assert "ex-99" in message
 
 
 def test_malformed_reference_is_rejected(tmp_path, monkeypatch):
@@ -321,8 +330,15 @@ def test_malformed_reference_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     raw["source_claims"][0]["source"] = "doc-1#ex-01"
 
-    with pytest.raises(ValueError, match="document_id@revision#excerpt_id"):
+    with pytest.raises(ValueError) as error:
         ConicalConfiguration.model_validate(raw)
+
+    message = str(error.value)
+    assert raw["configuration_id"] in message
+    assert raw["revision"] in message
+    assert raw["source_claims"][0]["evidence_id"] in message
+    assert "doc-1#ex-01" in message
+    assert "document_id@revision#excerpt_id" in message
 
 
 def test_duplicate_excerpt_id_is_rejected(tmp_path):
@@ -342,8 +358,12 @@ def test_duplicate_excerpt_id_is_rejected(tmp_path):
     }
     (tmp_path / "doc-1.json").write_text(json.dumps(document), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="repeats an excerpt_id"):
+    with pytest.raises(ValueError) as error:
         load_source_library(tmp_path)
+
+    message = str(error.value)
+    assert "repeats an excerpt_id" in message
+    assert "ex-01" in message
 
 
 def test_duplicate_document_revision_across_files_is_rejected(tmp_path):

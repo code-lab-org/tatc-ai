@@ -1878,10 +1878,13 @@ def test_study_specific_replay_block_recreates_the_same_setup():
     with TestClient(server_module.mcp.http_app()) as client:
         document = client.get(urlsplit(link["download_url"]).path).json()
     replay = document["replay"]
-    assert replay["prepare"]["configuration"]["configuration_id"] == _config()[
+    replay_configuration = replay["prepare"]["configuration"]
+    assert replay_configuration["configuration_id"] == _config()[
         "configuration_id"
     ]
     assert replay["prepare"]["orbit_direction"] == "descending"
+    assert "tatc_mapping" not in replay_configuration
+    assert "software" not in replay_configuration
 
     error, text, replay_draft = _call(
         "begin_access_run",
@@ -1909,6 +1912,42 @@ def test_study_specific_replay_block_recreates_the_same_setup():
     )
     assert not error, text
     assert replayed["setup_revision"] == proposal["setup_revision"]
+
+
+def test_export_rejects_a_result_without_claim_form_replay():
+    draft = _begin()
+    _set_region(draft["draft_id"], [0.0, -65.0, 10.0, -55.0])
+    error, text, proposal = _call(
+        "prepare_conical_study",
+        {
+            "draft_id": draft["draft_id"],
+            "grid_rows": 2,
+            "grid_columns": 2,
+            "configuration": _config(),
+        },
+    )
+    assert not error, text
+    error, text, summary = _call(
+        "finish_conical_study",
+        {
+            "draft_id": draft["draft_id"],
+            "accepted_setup_revision": proposal["setup_revision"],
+            "accept_setup": True,
+        },
+    )
+    assert not error, text
+    stored = result_store.get_result(summary["result_id"])
+    stored["provenance"].pop("replay_configuration")
+
+    error, text, payload = _call(
+        "export_study", {"result_id": summary["result_id"]}
+    )
+
+    assert error
+    assert summary["result_id"] in text
+    assert "Re-prepare" in text
+    assert "download_url" not in text
+    assert payload is None
 
 
 def test_direction_only_change_invalidates_the_setup_revision():

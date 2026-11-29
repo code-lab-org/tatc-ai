@@ -2016,10 +2016,14 @@ def test_export_study_returns_a_downloadable_file_with_exact_orbits():
             "amsr2-gcom-w1-conical-product-sector"
         ]["events"]
     )
-    assert document["replay"]["prepare"]["configurations"]
-    assert document["replay"]["prepare"]["configurations"][0][
-        "orbit_direction"
-    ] == "descending"
+    replay_configurations = document["replay"]["prepare"]["configurations"]
+    assert replay_configurations
+    assert replay_configurations[0]["orbit_direction"] == "descending"
+    for selection in replay_configurations:
+        replay_configuration = selection.get("configuration")
+        if replay_configuration is not None:
+            assert "tatc_mapping" not in replay_configuration
+            assert "software" not in replay_configuration
     assert document["configurations"][0]["orbit_direction_filter"] == "descending"
     assert document["replay"]["begin"]["satellite_identifier"] == (
         "GCOM-W1, SENTINEL-1C"
@@ -2069,6 +2073,74 @@ def test_export_study_returns_a_downloadable_file_with_exact_orbits():
             + study_export._token(summary["result_id"], time.time() + 60)
         )
     assert missing.status_code == 404
+
+
+def test_mixed_finish_hides_replay_inputs_but_export_keeps_them():
+    amsr2 = load_shared_config()
+    amsr2["configuration_id"] = "amsr2-gcom-w1-conical-replay-study"
+    amsr2["revision"] = "fixture-replay-1"
+    error, text, proposal = _prepared_mixed_study(
+        satellites="GCOM-W1",
+        configurations=[{"configuration": amsr2}],
+    )
+    assert not error, text
+    error, text, summary = _call(
+        "finish_mixed_study",
+        {
+            "draft_id": proposal["draft_id"],
+            "accepted_setup_revision": proposal["setup_revision"],
+            "accept_setup": True,
+        },
+    )
+    assert not error, text
+    assert "replay_configurations" not in summary["provenance"]
+    assert summary["provenance"]["setup_snapshot"]["configurations"]
+    assert summary["provenance"]["accepted_setup_revision"] == (
+        proposal["setup_revision"]
+    )
+    stored = result_store.get_result(summary["result_id"])
+    assert stored["provenance"]["replay_configurations"]
+
+    error, text, link = _call("export_study", {"result_id": summary["result_id"]})
+    assert not error, text
+    with TestClient(server_module.mcp.http_app()) as client:
+        response = client.get(urlsplit(link["download_url"]).path)
+    assert response.status_code == 200
+    document = response.json()
+    replay = document["replay"]
+    replay_configuration = replay["prepare"]["configurations"][0]["configuration"]
+    assert replay_configuration["configuration_id"] == (
+        "amsr2-gcom-w1-conical-replay-study"
+    )
+    assert "tatc_mapping" not in replay_configuration
+    assert "software" not in replay_configuration
+
+    error, text, replay_draft = _call(
+        "begin_access_run",
+        {
+            "satellite_identifier": replay["begin"]["satellite_identifier"],
+            "start_time": replay["begin"]["start_time"],
+            "end_time": replay["begin"]["end_time"],
+        },
+    )
+    assert not error, text
+    error, text, _ = _call(
+        "set_access_region",
+        {
+            "draft_id": replay_draft["draft_id"],
+            "west_lon": replay["region"]["west"],
+            "south_lat": replay["region"]["south"],
+            "east_lon": replay["region"]["east"],
+            "north_lat": replay["region"]["north"],
+        },
+    )
+    assert not error, text
+    error, text, replayed = _call(
+        "prepare_mixed_study",
+        {"draft_id": replay_draft["draft_id"], **replay["prepare"]},
+    )
+    assert not error, text
+    assert replayed["setup_revision"] == proposal["setup_revision"]
 
 
 def test_mixed_setup_getter_returns_the_full_accepted_snapshot():

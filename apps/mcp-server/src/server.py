@@ -162,11 +162,14 @@ SERVER_INSTRUCTIONS = (
     "study-specific sourced conical configuration. The "
     "configuration: identity, spacecraft and orbit-provider identity, mode, "
     "channel, applicability interval, typed angles with units and frames, "
-    "evidence excerpts with locators, source revision, interpretation, source "
-    "conflicts and chosen rationale, reported geometry checks, approximation "
-    "status, and approximations. Never invent cone angles, sector widths, "
-    "dates, or evidence. A nominal swath or ground incidence angle does not "
-    "establish the cone/sector mapping. The conical preparation tool returns "
+    "source_claims that cite the shared source library as "
+    "document_id@revision#excerpt_id with each claim's interpretation and "
+    "supported fields, source revision, source conflicts and chosen rationale, "
+    "reported geometry checks, approximation status, and approximations. Inline "
+    "evidence is retired for reviewed and study-specific configurations. Never "
+    "invent cone angles, sector widths, dates, or sources. A nominal swath or "
+    "ground incidence angle does not establish the cone/sector mapping. The "
+    "conical preparation tool returns "
     "the region, grid, window, consequential settings, conflicts, "
     "approximations, warnings, and a setup revision, but runs no calculation. "
     "Show those choices to the researcher and obtain their acceptance; only "
@@ -201,7 +204,9 @@ SERVER_INSTRUCTIONS = (
     "for the other views. Preparation, finish, and paged fetches carry the "
     "accepted setup revision, configuration digest, and a snapshot reference; "
     "use the study setup getter with the draft or result ID to retrieve the full "
-    "configuration, evidence excerpts, rationales, warnings, and definitions. "
+    "configuration, resolved source evidence receipts, rationales, warnings, and "
+    "definitions. Input configurations cite excerpts through source_claims; the "
+    "setup snapshot stores the resolved receipts. "
     "A study may set orbit_direction to ascending or descending per configuration; "
     "the filter keeps only events whose TAT-C propagated latitude is increasing or "
     "decreasing at the event epoch. State that filter and its events excluded. "
@@ -216,8 +221,11 @@ SERVER_INSTRUCTIONS = (
     "Inspect the spacecraft-specific registry record, choose an exact revision, "
     "and keep off-nadir look angles separate from ground incidence angles. "
     "Preserve look direction, velocity and nadir frames, roll and pitch "
-    "assumptions, applicability, subswath ranges by altitude, evidence, measured "
-    "residuals, tolerances, and approximation warnings. A limited pointed record "
+    "assumptions, applicability, subswath ranges by altitude, source_claims that "
+    "cite the shared source library as document_id@revision#excerpt_id with "
+    "interpretation and supported fields, measured residuals, tolerances, and "
+    "approximation warnings. Inline evidence is retired for reviewed and "
+    "study-specific records. A limited pointed record "
     "requires researcher acceptance and does not establish an acquisition "
     "schedule or mission capability. Use its pointed event, daily, cell, and "
     "revisit fetches. Field-of-regard envelopes remain metadata; count access "
@@ -1822,10 +1830,13 @@ def get_study_setup(
     Preparation, finish, and paged fetch responses are compact: they carry the
     accepted setup revision, configuration digest, and a snapshot reference.
     Use this tool with exactly one of draft_id or result_id to retrieve the
-    complete configuration, evidence excerpts, rationales, warnings, and
-    limits. Pass setup_revision to verify the acceptance identity. The getter
-    reads only the temporary store and never re-resolves the latest registry
-    revision. Results and drafts expire after 24 hours.
+    complete configuration, resolved source evidence receipts, rationales,
+    warnings, and limits. Input configurations cite excerpts through
+    source_claims as document_id@revision#excerpt_id; the snapshot stores the
+    resolved receipts and inline evidence is retired. Pass setup_revision to
+    verify the acceptance identity. The getter reads only the temporary store
+    and never re-resolves the latest registry revision. Results and drafts
+    expire after 24 hours.
 
     Args:
         draft_id: Draft ID whose prepared setup should be returned.

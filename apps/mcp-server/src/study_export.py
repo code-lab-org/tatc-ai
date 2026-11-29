@@ -9,6 +9,7 @@ what survives that window.
 from __future__ import annotations
 
 import base64
+import copy
 import hmac
 import json
 import secrets
@@ -127,18 +128,12 @@ def _configurations(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     ]
 
 
-def _replay_configuration(value: Any) -> Any:
-    """Drop TAT-C derived fields that the preparation schema does not accept."""
-    if not isinstance(value, dict):
-        return value
-    return {
-        key: item
-        for key, item in value.items()
-        if key not in ("tatc_mapping", "software")
-    }
+def _replay_input_configuration(value: Any) -> Any:
+    """Return a copy of the stored claim-form input configuration."""
+    return copy.deepcopy(value)
 
 
-def _single_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _single_replay(payload: Dict[str, Any], result_id: str) -> Dict[str, Any]:
     setup = payload.get("provenance", {}).get("setup_snapshot", {})
     window = setup.get("window", {})
     rows, columns = payload.get("grid_shape", [None, None])
@@ -152,12 +147,14 @@ def _single_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
         if replay_configuration is None:
             raise ValueError(
-                f"Study result {payload.get('result_id')!r} predates claim-form "
-                "replay: its saved configuration carries inline evidence, which "
-                "is retired. Re-prepare the study from a claim-form configuration "
-                "to export a replay block."
+                f"Study result {result_id!r} predates claim-form replay: its "
+                "saved configuration carries inline evidence, which is retired. "
+                "Re-prepare the study from a claim-form configuration to export "
+                "a replay block."
             )
-        prepare["configuration"] = _replay_configuration(replay_configuration)
+        prepare["configuration"] = _replay_input_configuration(
+            replay_configuration
+        )
     direction = setup.get("orbit_direction_filter")
     if direction:
         prepare["orbit_direction"] = direction
@@ -174,7 +171,7 @@ def _single_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _mixed_replay(payload: Dict[str, Any], result_id: str) -> Dict[str, Any]:
     setup = payload.get("provenance", {}).get("setup_snapshot", {})
     window = setup.get("window", {})
     rows, columns = payload.get("grid_shape", [None, None])
@@ -195,15 +192,17 @@ def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
             )
             if replay_configuration is None:
                 raise ValueError(
-                    f"Study result {payload.get('result_id')!r} predates "
-                    "claim-form replay for configuration "
+                    f"Study result {result_id!r} predates claim-form replay for "
+                    "configuration "
                     f"{item.get('configuration_id')!r}: its saved configuration "
                     "carries inline evidence, which is retired. Re-prepare the "
                     "study from a claim-form configuration to export a replay "
                     "block."
                 )
             selection = {
-                "configuration": _replay_configuration(replay_configuration)
+                "configuration": _replay_input_configuration(
+                    replay_configuration
+                )
             }
         if item.get("orbit_direction_filter"):
             selection["orbit_direction"] = item["orbit_direction_filter"]
@@ -250,6 +249,13 @@ def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
         "region": _region(payload),
         "prepare": prepare,
     }
+
+
+def _replay_block(payload: Dict[str, Any], result_id: str) -> Dict[str, Any]:
+    """Build the replay inputs, raising when the saved result cannot replay."""
+    if _mixed(payload):
+        return _mixed_replay(payload, result_id)
+    return _single_replay(payload, result_id)
 
 
 def _software(payload: Dict[str, Any]) -> Any:
@@ -305,7 +311,7 @@ def build_study_export(result_id: str, payload: Dict[str, Any]) -> Dict[str, Any
         "orbits": payload.get("orbits", []),
         "software": _software(payload),
         "results": _results(payload),
-        "replay": _mixed_replay(payload) if _mixed(payload) else _single_replay(payload),
+        "replay": _replay_block(payload, result_id),
     }
     return _public(document)
 
@@ -348,6 +354,7 @@ def export_link(result_id: Any) -> Dict[str, Any]:
         raise ValueError(
             "export_study supports conical, pointed, or mixed studies"
         )
+    _replay_block(payload, key)
     expires_at = time.time() + EXPORT_TTL_SECONDS
     return {
         "result_id": key,

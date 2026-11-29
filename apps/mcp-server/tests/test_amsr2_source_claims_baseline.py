@@ -1,8 +1,12 @@
 """Golden AMSR2 evidence captured before the source-library migration.
 
 The fixture records the lookup candidate, prepared proposal, and accepted
-setup produced by the inline-evidence record. Moving AMSR2 to source claims
-must not change any of them, entry for entry and in order.
+setup produced by the inline-evidence record. Its schema versions and hashes
+were normalized once when the claim form became the only form, because the
+schema version is part of the setup digest. Comparison still normalizes
+per-run and environment-derived values. Evidence receipts are compared
+exactly: moving AMSR2 to source claims must not change them, entry for entry
+and in order.
 """
 
 import asyncio

@@ -2365,6 +2365,15 @@ def _mixed_result_payload(
     }
 
 
+def _mixed_finish_provenance(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Return accepted provenance without the replay-only configuration inputs."""
+    return {
+        key: value
+        for key, value in payload["provenance"].items()
+        if key != "replay_configurations"
+    }
+
+
 def _compact_mixed_summary(full: Dict[str, Any], result_id: str) -> Dict[str, Any]:
     return {
         "result_id": result_id,
@@ -2395,7 +2404,7 @@ def _compact_mixed_summary(full: Dict[str, Any], result_id: str) -> Dict[str, An
         "definitions": full["definitions"],
         "warnings": full["warnings"],
         "limits": full["limits"],
-        "provenance": full["provenance"],
+        "provenance": _mixed_finish_provenance(full),
         "storage": full["storage"],
         "evidence_note": full["evidence_note"],
         "fetch": (
