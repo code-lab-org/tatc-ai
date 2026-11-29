@@ -823,7 +823,8 @@ class ServerTests(unittest.TestCase):
         configuration_model = configuration["anyOf"][0]
         self.assertEqual(configuration_model["type"], "object")
         self.assertIn("geometry", configuration_model["properties"])
-        self.assertIn("evidence", configuration_model["properties"])
+        self.assertNotIn("evidence", configuration_model["properties"])
+        self.assertIn("source_claims", configuration_model["properties"])
         self.assertIn("source_conflicts", configuration_model["properties"])
         expected = {"status": "awaiting_acceptance", "setup_revision": "sha256:abc"}
         configuration = load_study_config()

@@ -24,7 +24,8 @@ POINT_TOOL = "analyze_coverage"
 
 
 def _load_study_config():
-    # Keep this derivation consistent with tests/conical_fixtures.py.
+    # Keep the identity and check derivation consistent with
+    # tests/conical_fixtures.py; the eval sends the claim form directly.
     configuration = json.loads(
         (
             Path(__file__).resolve().parents[1]
@@ -46,7 +47,7 @@ CONICAL_SHARED_ID = "amsr2-gcom-w1-conical-product-sector"
 CONICAL_SHARED_REVISION = "2026-10-27.1"
 
 # The claim-form case cites this committed fixture library instead of the
-# production data/sources library, which stays empty; eval.run_eval points
+# production data/sources library; eval.run_eval points
 # src.source_library.SOURCES_DIR here for the run.
 SOURCE_LIBRARY_FIXTURE = (
     Path(__file__).resolve().parents[1] / "eval" / "fixtures" / "source_library"
@@ -203,10 +204,10 @@ def _load_daylight_study_config():
     configuration["geometry"]["illumination_requirement"] = "target_sunlit"
     configuration["geometry"]["illumination_requirement_basis"] = "study_assumption"
     configuration["geometry"]["illumination_requirement_note"] = note
-    for evidence in configuration["evidence"]:
-        evidence["supports"] = [
+    for claim in configuration["source_claims"]:
+        claim["supports"] = [
             field
-            for field in evidence["supports"]
+            for field in claim["supports"]
             if field != "geometry.illumination_requirement"
         ]
     configuration["interpretation"]["limitations"].append(note)
@@ -929,7 +930,7 @@ def _conical_claims_prepared(prompted_configuration, expected_evidence, expected
     claim-form configuration exactly, the proposal must carry the
     evidence the server resolved from the fixture library (the prompt
     never states the authorities or locators, so an echoed claim cannot
-    pass), the snapshot must be normalized back to v1, and the reply
+    pass), the snapshot must be normalized to v2, and the reply
     must name the configuration.
     """
     import jsonschema
@@ -963,7 +964,7 @@ def _conical_claims_prepared(prompted_configuration, expected_evidence, expected
             unchanged = prepared.args.get("configuration") == prompted_configuration
             snapshot = prepared.parsed.get("configuration") or {}
             normalized = (
-                snapshot.get("schema_version") == "conical-configuration-v1"
+                snapshot.get("schema_version") == CLAIM_SCHEMA_VERSION
             )
             evidence = snapshot.get("evidence") or []
             resolved = all(
@@ -1907,8 +1908,10 @@ def _with_unresolved_sector(config: Dict[str, Any]) -> Dict[str, Any]:
 
 def _without_validation_evidence(config: Dict[str, Any]) -> Dict[str, Any]:
     data = copy.deepcopy(config)
-    data["evidence"] = [
-        item for item in data["evidence"] if item["evidence_id"] != "tatc-amsr2-validation"
+    data["source_claims"] = [
+        item
+        for item in data["source_claims"]
+        if item["evidence_id"] != "tatc-amsr2-validation"
     ]
     data["source_revision"]["evidence_ids"] = [
         item for item in data["source_revision"]["evidence_ids"]

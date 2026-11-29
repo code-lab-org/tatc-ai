@@ -33,8 +33,10 @@ import argparse
 import asyncio
 import json
 import os
+import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -60,9 +62,10 @@ ENV_FILE = Path(os.environ.get("EVAL_ENV_FILE", HERE.parents[1] / "librechat" / 
 MCP_ENV_FILE = HERE.parent / ".env"
 RESULTS = HERE / "results"
 SNAPSHOT = HERE / "fixtures" / "model_surface.json"
-# The claim-form eval case cites the committed fixture library; the
-# production data/sources library stays empty and untouched.
+# The claim-form eval case cites the committed fixture library; the harness
+# combines it with the production source library for the run.
 SOURCE_LIBRARY_FIXTURE = HERE / "fixtures" / "source_library"
+PRODUCTION_SOURCE_LIBRARY = HERE.parent / "data" / "sources"
 SUFFIX = "_mcp_tatc"
 MAX_TURNS = 20
 REQUEST_TIMEOUT = 180
@@ -410,9 +413,23 @@ class Harness:
         # Pin "now" for OMM freshness so a replayed cache keeps validating.
         original = gc._validate_omm_freshness
         gc._validate_omm_freshness = lambda records, norad, now=None: original(records, norad, clock.now)
-        # Point the source library at the eval fixture so the claim-form
-        # case resolves its citations; production data/sources stays empty.
-        source_library.SOURCES_DIR = SOURCE_LIBRARY_FIXTURE
+        # Combine the eval fixture document with the production library so
+        # the claim-form case and the reviewed registry records both resolve.
+        self._source_library = tempfile.TemporaryDirectory(
+            prefix="tatc-eval-sources-"
+        )
+        self.source_library_dir = Path(self._source_library.name)
+        self._source_library_module = source_library
+        self._previous_sources_dir = source_library.SOURCES_DIR
+        for tree, name in (
+            (SOURCE_LIBRARY_FIXTURE, "fixture"),
+            (PRODUCTION_SOURCE_LIBRARY, "production"),
+        ):
+            for source in sorted(tree.rglob("*.json")):
+                target = self.source_library_dir / name / source.relative_to(tree)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+        source_library.SOURCES_DIR = self.source_library_dir
         self.server = server
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -434,6 +451,11 @@ class Harness:
             f"Current date and time: {clock.now.strftime('%Y-%m-%d %H:%M')} UTC.\n\n"
             + tools["server_instructions"]
         )
+
+    def close(self) -> None:
+        """Restore the production library before removing the staged copy."""
+        self._source_library_module.SOURCES_DIR = self._previous_sources_dir
+        self._source_library.cleanup()
 
     def call_tool(
         self, name: str, args: Dict[str, Any], *, deadline: Optional[float] = None
@@ -774,9 +796,14 @@ def run(args: argparse.Namespace) -> None:
         session_id=session_id,
         reasoning_effort=reasoning_effort,
     )
-    streams = probe_streams(harness, models)
+    try:
+        streams = probe_streams(harness, models)
+    except Exception:
+        harness.close()
+        raise
     if args.stream_only:
         print("\n".join(streams))
+        harness.close()
         return
     # Run each case and repeat with the selected models together.
     jobs = [
@@ -886,6 +913,7 @@ def run(args: argparse.Namespace) -> None:
             list(pool.map(job, jobs))
     finally:
         replay.save()
+        harness.close()
     summarize([out])
     print("\n" + "\n".join(streams))
 

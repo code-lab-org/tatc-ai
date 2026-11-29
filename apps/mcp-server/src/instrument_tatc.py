@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any, Dict, Sequence
 
+from .conical_config import SCHEMA_VERSION as CONICAL_SCHEMA_VERSION
 from .conical_config import ConicalConfiguration
 from .conical_tatc import collect_cell_events as collect_conical_cell_events
 from .conical_tatc import resolved_snapshot as resolved_conical_snapshot
+from .pointed_config import SCHEMA_VERSION as POINTED_SCHEMA_VERSION
 from .pointed_config import PointedConfiguration
 from .pointed_tatc import collect_pointed_cell_events, resolved_pointed_snapshot
 
@@ -25,9 +27,9 @@ def collect_cell_events(task: Dict[str, Any]) -> list[Dict[str, Any]]:
     configuration = task.get("configuration", {})
     version = configuration.get("schema_version")
     try:
-        if version == "pointed-configuration-v1":
+        if version == POINTED_SCHEMA_VERSION:
             return collect_pointed_cell_events(task)
-        if version == "conical-configuration-v1":
+        if version == CONICAL_SCHEMA_VERSION:
             return collect_conical_cell_events(task)
         raise ValueError(f"Unsupported instrument configuration schema_version {version!r}")
     except Exception as exc:

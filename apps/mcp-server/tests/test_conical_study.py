@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import json
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -17,12 +18,57 @@ from starlette.testclient import TestClient
 
 from src import configuration_registry, conical_study, generic_coverage, result_store
 from src import server as server_module
-from src import coverage_core
-from src.conical_config import ConicalConfiguration
+from src import coverage_core, source_library
 from tests.conical_fixtures import load_shared_config, load_study_config
 
 REFERENCE_PATH = Path(__file__).resolve().parent / "fixtures" / "amsr2_conical_reference.json"
 NOW = datetime(2026, 10, 5, 0, 0, tzinfo=timezone.utc)
+FIXTURE_DOCUMENT_REVISION = (
+    "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a "
+    "2026-10-04 CelesTrak TLE"
+)
+FIXTURE_SOURCE_DOCUMENTS = {
+    "fixture-geometry-refresh.json": {
+        "schema_version": source_library.SCHEMA_VERSION,
+        "document_id": "fixture-geometry-refresh",
+        "revision": "rev-1",
+        "authority": "Test fixture",
+        "title": "Synthetic AMSR2 geometry refresh",
+        "url": "https://example.invalid/amsr2-geometry-refresh",
+        "document_revision": FIXTURE_DOCUMENT_REVISION,
+        "retrieved_at_utc": "2026-10-28T00:00:00Z",
+        "excerpts": [
+            {
+                "excerpt_id": "ex-01",
+                "locator": "scan sector",
+                "text": (
+                    "The test fixture sets the product-sector half width to "
+                    "72 degrees."
+                ),
+            }
+        ],
+    },
+    "fixture-applicability-refresh.json": {
+        "schema_version": source_library.SCHEMA_VERSION,
+        "document_id": "fixture-applicability-refresh",
+        "revision": "rev-1",
+        "authority": "Test fixture",
+        "title": "Synthetic AMSR2 applicability refresh",
+        "url": "https://example.invalid/amsr2-applicability-refresh",
+        "document_revision": "fixture-2",
+        "retrieved_at_utc": "2026-10-29T00:00:00Z",
+        "excerpts": [
+            {
+                "excerpt_id": "ex-01",
+                "locator": "applicability interval",
+                "text": (
+                    "The test fixture extends the established applicability "
+                    "to 2026-11-15."
+                ),
+            }
+        ],
+    },
+}
 
 
 def _config():
@@ -31,6 +77,29 @@ def _config():
 
 def _registry_config():
     return load_shared_config()
+
+
+def _claim(evidence_id, source, interpretation, supports):
+    return {
+        "evidence_id": evidence_id,
+        "source": source,
+        "interpretation": interpretation,
+        "supports": supports,
+    }
+
+
+def _evidence(configuration, evidence_id):
+    from src.conical_config import SourceEvidence
+    from src.source_library import SourceClaim, load_source_library
+
+    claim = next(
+        SourceClaim.model_validate(item)
+        for item in configuration["source_claims"]
+        if item["evidence_id"] == evidence_id
+    )
+    return SourceEvidence.model_validate(
+        load_source_library().resolve(claim)
+    ).model_dump(mode="json")
 
 
 def _refresh_fixture_configuration():
@@ -43,19 +112,14 @@ def _refresh_fixture_configuration():
         "summary": "Synthetic source fixture for the registry refresh test.",
     }
     configuration["geometry"]["scan_half_width"]["value"] = 72.0
-    fixture_evidence = {
-        "evidence_id": "fixture-geometry-refresh",
-        "authority": "Test fixture",
-        "title": "Synthetic AMSR2 geometry refresh",
-        "url": "https://example.invalid/amsr2-geometry-refresh",
-        "document_revision": "fixture-2",
-        "locator": "scan sector",
-        "excerpt": "The test fixture sets the product-sector half width to 72 degrees.",
-        "retrieved_at_utc": "2026-10-28T00:00:00Z",
-        "interpretation": "Test-only evidence for exercising changed-geometry selection.",
-        "supports": ["geometry.scan_half_width"],
-    }
-    configuration["evidence"].append(fixture_evidence)
+    configuration["source_claims"].append(
+        _claim(
+            "fixture-geometry-refresh",
+            "fixture-geometry-refresh@rev-1#ex-01",
+            "Test-only evidence for exercising changed-geometry selection.",
+            ["geometry.scan_half_width"],
+        )
+    )
     configuration["source_revision"]["evidence_ids"].append(
         "fixture-geometry-refresh"
     )
@@ -91,20 +155,17 @@ def _applicability_refresh_fixture_configuration():
     configuration["applicability"]["basis"] = (
         "The test fixture extends the evidence cutoff to 2026-11-15."
     )
-    evidence = {
-        "evidence_id": "fixture-applicability-refresh",
-        "authority": "Test fixture",
-        "title": "Synthetic AMSR2 applicability refresh",
-        "url": "https://example.invalid/amsr2-applicability-refresh",
-        "document_revision": "fixture-2",
-        "locator": "applicability interval",
-        "excerpt": "The test fixture extends the established applicability to 2026-11-15.",
-        "retrieved_at_utc": "2026-10-29T00:00:00Z",
-        "interpretation": "Test-only evidence for exercising changed applicability.",
-        "supports": ["applicability.end"],
-    }
-    configuration["evidence"].append(evidence)
-    configuration["applicability"]["evidence_ids"].append(evidence["evidence_id"])
+    configuration["source_claims"].append(
+        _claim(
+            "fixture-applicability-refresh",
+            "fixture-applicability-refresh@rev-1#ex-01",
+            "Test-only evidence for exercising changed applicability.",
+            ["applicability.end"],
+        )
+    )
+    configuration["applicability"]["evidence_ids"].append(
+        "fixture-applicability-refresh"
+    )
     configuration["source_revision"] = {
         **configuration["source_revision"],
         "revision_id": "amsr2-applicability-refresh-fixture",
@@ -112,7 +173,7 @@ def _applicability_refresh_fixture_configuration():
         "summary": "Synthetic source fixture for the applicability refresh test.",
         "evidence_ids": [
             *configuration["source_revision"]["evidence_ids"],
-            evidence["evidence_id"],
+            "fixture-applicability-refresh",
         ],
     }
     configuration["interpretation"]["limitations"] = [
@@ -145,9 +206,14 @@ class FixtureClock(datetime):
 
 
 @pytest.fixture(autouse=True)
-def _clean_store(monkeypatch):
+def _clean_store(monkeypatch, tmp_path):
     result_store.clear()
     configuration_registry.clear_refresh_state()
+    library = tmp_path / "sources"
+    shutil.copytree(source_library.SOURCES_DIR, library)
+    for name, document in FIXTURE_SOURCE_DOCUMENTS.items():
+        (library / name).write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.setattr(source_library, "SOURCES_DIR", library)
     monkeypatch.setattr(
         generic_coverage.celestrak_client, "get_satellite_info", _sat_info
     )
@@ -436,7 +502,7 @@ def test_candidate_does_not_report_a_superseded_failure_as_current_uncertainty()
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="A later check found and documented changed geometry.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -478,7 +544,7 @@ def test_candidate_capacity_rejects_geometry_refresh_without_mutation(monkeypatc
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture refresh found a changed sector.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert error
@@ -509,7 +575,7 @@ def test_refresh_payload_capacity_rejects_before_mutation(monkeypatch):
 
 def test_changed_geometry_source_evidence_must_match_retained_content():
     updated = _refresh_fixture_configuration()
-    mismatched_evidence = copy.deepcopy(updated["evidence"][-1])
+    mismatched_evidence = copy.deepcopy(_evidence(updated, "fixture-geometry-refresh"))
     mismatched_evidence["excerpt"] += " Altered content with the same evidence ID."
     error, text, _ = _record_refresh(
         "geometry_changed",
@@ -567,7 +633,7 @@ def test_explicit_geometry_refresh_adds_a_revision_and_leaves_both_candidates():
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture refresh found a changed product-sector half width.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -661,7 +727,7 @@ def test_explicit_registry_revisions_run_with_tatc_and_keep_saved_snapshots():
         checked_source_revision_id=refreshed["source_revision"]["revision_id"],
         summary="Fixture refresh found a changed product-sector half width.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[refreshed["evidence"][-1]],
+        source_evidence=[_evidence(refreshed, "fixture-geometry-refresh")],
         updated_configuration=refreshed,
     )
     assert not error, text
@@ -759,13 +825,13 @@ def test_geometry_refresh_can_remove_optional_beam_width():
     base = _registry_config()
     updated = _refresh_fixture_configuration()
     updated["geometry"]["beam_width"] = None
-    updated["evidence"][-1]["supports"].append("geometry.beam_width")
+    updated["source_claims"][-1]["supports"].append("geometry.beam_width")
     error, text, refresh = _record_refresh(
         "geometry_changed",
         configuration=base,
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="A sourced revision removes optional beam metadata.",
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -792,7 +858,7 @@ def test_geometry_refresh_rejects_a_stale_passing_geometry_check():
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture changes geometry but keeps the prior check.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert error
@@ -822,7 +888,7 @@ def test_geometry_refresh_allows_an_unbound_unrelated_coincident_angle_check():
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture changes the sector and keeps an unrelated reference angle.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -853,7 +919,7 @@ def test_geometry_refresh_rejects_a_bound_check_for_removed_optional_parameter()
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture removes an optional parameter but keeps its bound check.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert error
@@ -873,7 +939,7 @@ def test_geometry_refresh_rejects_silently_cleared_approximations():
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture changes geometry and clears its limitations.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert error
@@ -889,7 +955,7 @@ def test_applicability_refresh_creates_a_sourced_revision_without_mutating_base(
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture refresh extends the established applicability.",
         evidence_ids=["fixture-applicability-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-applicability-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -977,14 +1043,14 @@ def test_applicability_refresh_requires_changed_dates_and_supporting_evidence():
     unsupported["source_revision"]["revision_id"] = (
         "amsr2-applicability-unsupported-fixture"
     )
-    unsupported["evidence"][-1]["supports"] = ["geometry.scan_half_width"]
+    unsupported["source_claims"][-1]["supports"] = ["geometry.scan_half_width"]
     error, text, _ = _record_refresh(
         "applicability_changed",
         configuration=base,
         checked_source_revision_id=unsupported["source_revision"]["revision_id"],
         summary="Fixture changes dates without applicability evidence.",
         evidence_ids=["fixture-applicability-refresh"],
-        source_evidence=[unsupported["evidence"][-1]],
+        source_evidence=[_evidence(unsupported, "fixture-applicability-refresh")],
         updated_configuration=unsupported,
     )
     assert error
@@ -1036,11 +1102,6 @@ def test_geometry_refresh_may_recheck_the_same_source_document_revision():
             "fixture-geometry-refresh",
         ],
     }
-    updated["evidence"][-1]["document_revision"] = next(
-        evidence["document_revision"]
-        for evidence in base["evidence"]
-        if evidence["evidence_id"] == "tatc-amsr2-validation"
-    )
 
     error, text, refresh = _record_refresh(
         "geometry_changed",
@@ -1048,7 +1109,7 @@ def test_geometry_refresh_may_recheck_the_same_source_document_revision():
         checked_source_revision_id=base["source_revision"]["revision_id"],
         summary="A recheck of the same document found a revised sector width.",
         evidence_ids=["fixture-geometry-refresh"],
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert not error, text
@@ -1066,7 +1127,7 @@ def test_source_refresh_cannot_reuse_an_immutable_registry_revision():
         checked_at_utc="2026-10-28T00:00:00Z",
         checked_source_revision_id=updated["source_revision"]["revision_id"],
         summary="Fixture refresh attempts to reuse an existing revision.",
-        source_evidence=[updated["evidence"][-1]],
+        source_evidence=[_evidence(updated, "fixture-geometry-refresh")],
         updated_configuration=updated,
     )
     assert error
@@ -1817,10 +1878,13 @@ def test_study_specific_replay_block_recreates_the_same_setup():
     with TestClient(server_module.mcp.http_app()) as client:
         document = client.get(urlsplit(link["download_url"]).path).json()
     replay = document["replay"]
-    assert replay["prepare"]["configuration"]["configuration_id"] == _config()[
+    replay_configuration = replay["prepare"]["configuration"]
+    assert replay_configuration["configuration_id"] == _config()[
         "configuration_id"
     ]
     assert replay["prepare"]["orbit_direction"] == "descending"
+    assert "tatc_mapping" not in replay_configuration
+    assert "software" not in replay_configuration
 
     error, text, replay_draft = _call(
         "begin_access_run",
@@ -1848,6 +1912,42 @@ def test_study_specific_replay_block_recreates_the_same_setup():
     )
     assert not error, text
     assert replayed["setup_revision"] == proposal["setup_revision"]
+
+
+def test_export_rejects_a_result_without_claim_form_replay():
+    draft = _begin()
+    _set_region(draft["draft_id"], [0.0, -65.0, 10.0, -55.0])
+    error, text, proposal = _call(
+        "prepare_conical_study",
+        {
+            "draft_id": draft["draft_id"],
+            "grid_rows": 2,
+            "grid_columns": 2,
+            "configuration": _config(),
+        },
+    )
+    assert not error, text
+    error, text, summary = _call(
+        "finish_conical_study",
+        {
+            "draft_id": draft["draft_id"],
+            "accepted_setup_revision": proposal["setup_revision"],
+            "accept_setup": True,
+        },
+    )
+    assert not error, text
+    stored = result_store.get_result(summary["result_id"])
+    stored["provenance"].pop("replay_configuration")
+
+    error, text, payload = _call(
+        "export_study", {"result_id": summary["result_id"]}
+    )
+
+    assert error
+    assert summary["result_id"] in text
+    assert "Re-prepare" in text
+    assert "download_url" not in text
+    assert payload is None
 
 
 def test_direction_only_change_invalidates_the_setup_revision():

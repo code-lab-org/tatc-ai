@@ -1,0 +1,17 @@
+{
+  "schema_version": "source-library-v1",
+  "document_id": "copernicus-s1-mission-status",
+  "revision": "2026-10-30",
+  "authority": "European Space Agency / Copernicus Sentinel-1 Mission",
+  "title": "Sentinel-1 Mission Status",
+  "url": "https://sentiwiki.copernicus.eu/web/s1-mission",
+  "document_revision": "Mission status page retrieved 2026-10-30",
+  "retrieved_at_utc": "2026-10-30T16:17:10Z",
+  "excerpts": [
+    {
+      "excerpt_id": "mission-status",
+      "locator": "Current mission status and operations",
+      "text": "The current Sentinel-1 constellation includes Sentinel-1C and Sentinel-1D; Sentinel-1C resumed nominal operations on 2026-06-24. Sentinel-1A ceased operations on 2026-06-29."
+    }
+  ]
+}

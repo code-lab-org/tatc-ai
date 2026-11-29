@@ -1,0 +1,2119 @@
+{
+  "lookup": {
+    "ambiguous": false,
+    "candidate_count": 1,
+    "candidates": [
+      {
+        "applicability": {
+          "basis": "JAXA moved GCOM-W1 to regular observation on 2012-08-10 and listed GCOM-W (AMSR2 mounted) as in operation when the source was retrieved on 2026-10-27. The end is the evidence cutoff, not a claimed mission end date.",
+          "end_utc_exclusive": "2026-10-27T00:00:00Z",
+          "evidence_ids": [
+            "jaxa-gcom-w-regular-observation",
+            "jaxa-gcom-w-status"
+          ],
+          "start_utc": "2012-08-10T00:00:00Z"
+        },
+        "approximation_status": "approximate",
+        "approximations": [
+          {
+            "affected_parameters": [
+              "geometry.along_track_field_of_view"
+            ],
+            "approximation_id": "along-track-view-width",
+            "description": "A fixed 1 degree along-track field of view stands in for the motion of the scanned arc over an integration time and sets the instantaneous footprint width.",
+            "evidence_ids": [
+              "tatc-amsr2-along-track-view"
+            ],
+            "impact": "The cone-crossing epoch is not moved, but the footprint extent and the TAT-C in-field-of-view validity check depend on this value; footprint area is not a measured integration footprint."
+          },
+          {
+            "affected_parameters": [
+              "geometry.cone_angle",
+              "geometry.scan_center_azimuth",
+              "geometry.scan_half_width"
+            ],
+            "approximation_id": "measured-cone-and-sector",
+            "description": "The cone angle, scan center, and half width are medians measured from one day of L1C footprint centers; scan jitter and channel-dependent variation are not modeled.",
+            "evidence_ids": [
+              "tatc-amsr2-validation",
+              "tatc-amsr2-observations"
+            ],
+            "impact": "Validation matched 99.95% of observed passes with a 0.27 s 95th-percentile epoch residual; this is one mission day, not a mission-accuracy guarantee."
+          },
+          {
+            "affected_parameters": [
+              "geometry.velocity_frame"
+            ],
+            "approximation_id": "fixed-inertial-attitude",
+            "description": "Spacecraft attitude is modeled as a fixed body alignment with the inertial velocity frame; yaw steering, attitude oscillations, and scan-timing jitter are not modeled.",
+            "evidence_ids": [
+              "tatc-amsr2-validation"
+            ],
+            "impact": "The validation measured the arc center within about 0.5 degrees of inertial velocity but up to 4.3 degrees from Earth-fixed velocity; using the wrong frame would rotate the scan arc."
+          }
+        ],
+        "channel": {
+          "center_frequency_ghz": 10.65,
+          "name": "S1",
+          "notes": "Lowest-frequency AMSR2 channel group. The TAT-C validation states that the S1 footprints span the same scan as the other channel groups; the 1.2 degree beam width is recorded for sample-size context and does not change cone-crossing epochs.",
+          "polarization": "V/H"
+        },
+        "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+        "current_source_status": "checked",
+        "evidence": [
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-validation",
+            "excerpt": "AMSR2's lines of sight lie on a cone 47.56 deg from nadir to within about 0.1 deg across the whole scan (an incidence angle of about 55 deg at the ground). The observed arc spans scan azimuths from -74.8 to +75.8 deg (a sector of about 75.3 deg on either side, sampled every 0.62 deg), centered within about 0.5 deg of the inertial velocity at all latitudes, but up to 4.3 deg from the Earth-fixed velocity: like NOAA-20, GCOM-W keeps its attitude aligned with the orbit plane. The center of the arc lies 844 km ahead of the sub-satellite point, and its ends are 1,627 km apart (the swath width).",
+            "interpretation": "This supplies the measured cone angle, scan-sector center and half width, the inertial velocity frame, the measured sample spacing, and the distinction between the 47.564 degree cone angle and the roughly 55 degree ground incidence angle.",
+            "locator": "Test 2, Scan Geometry, results and paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.cone_angle",
+              "geometry.scan_center_azimuth",
+              "geometry.scan_half_width",
+              "geometry.scan_sample_spacing",
+              "geometry.velocity_frame"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-nadir-reference",
+            "excerpt": "For every twentieth scan, the line of sight to each footprint (on the ellipsoid) is computed from the spacecraft position at the scan time and decomposed into a cone angle (from the geodetic nadir) and a scan azimuth (from the horizontal direction of the velocity, positive to the left), relative to both the Earth-fixed and the inertial velocity.",
+            "interpretation": "The reported cone angle is measured from the geodetic nadir, so the TAT-C instrument uses its geodetic nadir reference rather than a geocentric direction.",
+            "locator": "Test 2, Scan Geometry, setup paragraph before the cone-angle calculation",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.nadir_reference"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-along-track-view",
+            "excerpt": "Conical instrument: a ConicalInstrument with the measured cone angle and scan sector (center and half width), in the inertial velocity frame, and a 1 deg along-track field of view (its footprint is the region the arc sweeps as the satellite moves along track by the distance this angle subtends at nadir, about 12 km).",
+            "interpretation": "The 1 degree along-track field of view is a stated approximation for the arc motion over an integration time and footprint width; it is not a measured integration time.",
+            "locator": "Test 3, Footprints, candidate list entry for the conical instrument",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.along_track_field_of_view",
+              "approximation.along_track_view_width"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-geometry-check",
+            "excerpt": "cone angle, median (deg) 47.564; cone angle, std. dev. (deg) 0.097; scan sector center (deg) 0.498; scan sector half-width (deg) 75.332; sample spacing (deg) 0.622; arc end-to-end distance (swath width, km) 1627.163; ... The conical instrument's footprint is this arc, swept along track; its swath width (the cross-track extent of the arc's ends) is within 3 km of the observed swath.",
+            "interpretation": "Reported source checks support the cone and sector values and the measured swath-width comparison; they are mission-reference residuals, not a software integration gate.",
+            "locator": "Test 2 results table and Test 3 swath paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.scan_geometry"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-observations",
+            "excerpt": "The conical instrument matches 99.95% of the observed passes (4,191 of 4,193) with only 7 extra predictions (0.2%), and its epoch matches the observation times to 0.02 s (median) and 0.27 s (95th percentile) everywhere in the scan.",
+            "interpretation": "Supports an engineering tolerance of about one second for event-time comparison and records that this is measured against one day of mission footprints, not a general accuracy guarantee.",
+            "locator": "Test 4, Observations, summary of results",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.observation_timing"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-orbit-residual",
+            "excerpt": "Eight days before its epoch, the TLE reproduces GCOM-W's position to about 1.7 km along track (95th percentile), and to 0.6 km or better across track and radially.",
+            "interpretation": "The mission-reference orbit residual is a limitation on mission-data comparisons; the independent software-integration comparison uses the same orbit fixture for both sides and a separate one-meter tolerance.",
+            "locator": "Test 1, Orbit, results and paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.orbit_reference_residual"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-amsr2-specs",
+            "excerpt": "Scan and rate: Conical scan at 40 rpm. Swath width: Nominal 1450 km, effective 1620 km. The performance guarantee range is +/-61 degrees scanning angle (1450km). The product contains data for a scanning angle of +/-75 degrees (1620km). Incidence angle: Nominal 55 degrees. 10.65 GHz row: beam width 1.2 degrees, ground resolution 24 x 42 km, sampling interval 10 km.",
+            "interpretation": "JAXA distinguishes the nominal performance-guarantee sector (+/-61 degrees, 1450 km) from the product sector (+/-75 degrees, 1620 km), and gives a nominal 55 degree ground incidence angle that is not a cone angle from nadir. The 1.2 degree beam width describes the 10.65 GHz channel and does not set the scan sector.",
+            "locator": "AMSR2 Specifications: Scan and rate; Swath width; Incidence angle; AMSR2 Channel Set, 10.65 GHz row",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.beam_width",
+              "source_conflict.scan_sector",
+              "source_conflict.incidence_vs_cone",
+              "channel.geometry"
+            ],
+            "title": "GCOM-W (AMSR2 mounted): AMSR2 Specifications",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-gcom-w-status",
+            "excerpt": "GCOM-W (AMSR2 mounted) [In Operation]. International Designation Code 2012-025A. Launch Date May 18, 2012. Orbiter: Sun-Synchronous Subrecurrent/Recurrent. Altitude 700km. Inclination Approx. 98 degrees.",
+            "interpretation": "Confirms the spacecraft identity and the in-operation status used to bound the applicability evidence, and supports resolving GCOM-W1 to NORAD 38337 with the CelesTrak orbit provider.",
+            "locator": "AMSR-related Satellite Catalog status and Satellite Specifications",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "applicability.end",
+              "spacecraft.identity"
+            ],
+            "title": "GCOM-W (AMSR2 mounted)",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA)",
+            "document_revision": "JAXA GCOM-W topics page, updated 2012-08-10; retrieved 2026-10-27",
+            "evidence_id": "jaxa-gcom-w-regular-observation",
+            "excerpt": "JAXA completed the initial functional verification of the Global Change Observation Mission 1st - Water \"SHIZUKU\" (GCOM-W1) and has moved to the regular observation operation on August 10 as scheduled.",
+            "interpretation": "Establishes 2012-08-10 as the start of regular observation operations for the applicability interval; earlier commissioning data is not claimed.",
+            "locator": "Aug. 10, 2012 Updated topic",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "applicability.start"
+            ],
+            "title": "SHIZUKU (GCOM-W1) Regular Observation Operations",
+            "url": "https://global.jaxa.jp/projects/sat/gcom_w/topics.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-channel-geometry",
+            "excerpt": "This notebook uses the lowest-frequency group (S1, 10.65 GHz, 243 samples per scan), whose footprints span the same scan as the other channels.",
+            "interpretation": "The validated scan geometry comes from the 10.65 GHz S1 group; the shared scan geometry supports using the same cone and sector for this channel, while channel-specific beam effects remain outside the event model.",
+            "locator": "Reference Data, S1 group description",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "channel.geometry"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA)",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-amsr2-passive-microwave",
+            "excerpt": "The Advanced Microwave Scanning Radiometer 2 (AMSR2) ... is a sensor to observe radiometers, or microwaves emitted naturally from the ground, sea surface and atmosphere, using six different frequency bands ranging from 7 GHz to 89 GHz.",
+            "interpretation": "AMSR2 measures naturally emitted microwave radiation, so this configuration declares no target-sunlight requirement. The absence of an illumination filter is a source-backed setting, not a daylight claim.",
+            "locator": "AMSR2 Overview, first paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.illumination_requirement"
+            ],
+            "title": "GCOM-W (AMSR2 mounted): AMSR2 Overview",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          }
+        ],
+        "geometry": {
+          "along_track_field_of_view": {
+            "unit": "degree",
+            "value": 1.0
+          },
+          "beam_width": {
+            "unit": "degree",
+            "value": 1.2
+          },
+          "cone_angle": {
+            "unit": "degree",
+            "value": 47.564
+          },
+          "illumination_requirement": "none",
+          "illumination_requirement_basis": null,
+          "illumination_requirement_note": null,
+          "model_family": "conical",
+          "nadir_reference": "geodetic",
+          "scan_center_azimuth": {
+            "unit": "degree",
+            "value": 0.498
+          },
+          "scan_half_width": {
+            "unit": "degree",
+            "value": 75.332
+          },
+          "scan_sample_spacing": {
+            "unit": "degree",
+            "value": 0.622
+          },
+          "velocity_frame": "inertial"
+        },
+        "geometry_checks": [
+          {
+            "check_id": "cone-angle-consistency",
+            "description": "Median measured cone angle across the analysis day.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": "geometry.cone_angle",
+            "method": "TAT-C 3.6.0 validation Test 2, median and standard deviation of per-scan measured cone angles.",
+            "reported_value": 47.564,
+            "status": "passed",
+            "tolerance": 0.1,
+            "unit": "degree"
+          },
+          {
+            "check_id": "scan-sector-consistency",
+            "description": "Measured product scan-sector half width and center.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": "geometry.scan_half_width",
+            "method": "TAT-C 3.6.0 validation Test 2, median first/last sample azimuths in the inertial frame.",
+            "reported_value": 75.332,
+            "status": "passed",
+            "tolerance": 0.1,
+            "unit": "degree"
+          },
+          {
+            "check_id": "swath-width-agreement",
+            "description": "Difference between the TAT-C conical-instrument swath and the observed arc end-to-end distance.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 3, conical instrument swath width minus observed swath width.",
+            "reported_value": 2.83,
+            "status": "passed",
+            "tolerance": 3.0,
+            "unit": "km"
+          },
+          {
+            "check_id": "observation-timing",
+            "description": "95th-percentile absolute difference between predicted cone-crossing epochs and observed passes.",
+            "evidence_ids": [
+              "tatc-amsr2-observations"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 4, conical instrument epoch versus observed cone crossing.",
+            "reported_value": 0.27,
+            "status": "passed",
+            "tolerance": 1.0,
+            "unit": "s"
+          },
+          {
+            "check_id": "orbit-reference-residual",
+            "description": "Mission-reference along-track orbit residual eight days after the TLE epoch.",
+            "evidence_ids": [
+              "tatc-amsr2-orbit-residual"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 1, propagated TLE versus reported GCOM-W position, 95th percentile.",
+            "reported_value": 1.662,
+            "status": "limited",
+            "tolerance": 2.0,
+            "unit": "km"
+          },
+          {
+            "check_id": "along-track-view-approximation",
+            "description": "Integration-time/view-width approximation for the along-track field of view.",
+            "evidence_ids": [
+              "tatc-amsr2-along-track-view"
+            ],
+            "geometry_parameter": "geometry.along_track_field_of_view",
+            "method": "TAT-C 3.6.0 validation Test 3/Test 5, fixed 1 degree along-track view; Test 5 also evaluates time-step-tailored widths.",
+            "reported_value": 1.0,
+            "status": "limited",
+            "tolerance": null,
+            "unit": "degree"
+          }
+        ],
+        "instrument": "AMSR2",
+        "interpretation": {
+          "limitations": [
+            "The cone angle, scan center, and half width are medians measured from one day of L1C footprints; per-scan and per-channel variation is not modeled.",
+            "The 1 degree along-track field of view approximates integration-time motion and footprint width; it is not a measured integration time.",
+            "The product sector is wider than JAXA's nominal performance-guarantee sector. Results describe the product scan, not the guaranteed nominal performance.",
+            "Applicability ends at the source retrieval date (2026-10-27), not at a documented mission end date; later dates are not established.",
+            "The TAT-C validation compares one analysis day of mission footprints. It does not establish general mission accuracy for this or other dates."
+          ],
+          "selected_mode": "conical_scan_40_rpm_product_sector",
+          "summary": "AMSR2 on GCOM-W1 is modeled as a forward-looking conical scanner in the inertial velocity frame using the product scan sector measured by the TAT-C 3.6.0 validation. The cone angle is the angle from the geodetic nadir, not the roughly 55 degree ground incidence angle."
+        },
+        "operating_mode": "conical_scan_40_rpm_product_sector",
+        "refresh_uncertainty": [],
+        "registry_status": "reviewed_shared",
+        "revision": "2026-10-27.1",
+        "source_change_checks": [
+          {
+            "applicability_changes": [],
+            "check_id": "amsr2-initial-inclusion-2026-10-27",
+            "checked_at_utc": "2026-10-27T00:00:00Z",
+            "checked_source_revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+            "evidence_ids": [
+              "tatc-amsr2-validation",
+              "tatc-amsr2-nadir-reference",
+              "tatc-amsr2-along-track-view",
+              "tatc-amsr2-geometry-check",
+              "tatc-amsr2-observations",
+              "tatc-amsr2-orbit-residual",
+              "tatc-amsr2-channel-geometry",
+              "jaxa-amsr2-specs",
+              "jaxa-gcom-w-status",
+              "jaxa-gcom-w-regular-observation",
+              "jaxa-amsr2-passive-microwave"
+            ],
+            "failure_reason": null,
+            "geometry_changes": [],
+            "kind": "initial_inclusion",
+            "new_revision": null,
+            "reported_by": "assistant",
+            "source_evidence": [],
+            "status": "checked",
+            "summary": "The issue #49 evidence bundle records this source set as checked on 2026-10-27. This initial inclusion uses that check and does not claim a later refresh."
+          }
+        ],
+        "source_change_notices": [],
+        "source_conflicts": [
+          {
+            "chosen_option_id": "product-75deg",
+            "conflict_id": "scan-sector-nominal-vs-product",
+            "description": "JAXA distinguishes a nominal performance-guarantee scan sector of +/-61 degrees (1450 km) from the wider product sector of +/-75 degrees (1620 km). The TAT-C validation measured a product-sector half-width of 75.332 degrees.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "nominal-61deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": 61.0,
+                "summary": "JAXA nominal performance-guarantee sector: +/-61 degrees, 1450 km swath.",
+                "swath_width_km": 1450.0,
+                "velocity_frame": null
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs",
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "product-75deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": 75.332,
+                "summary": "JAXA product sector: +/-75 degrees, 1620 km swath; TAT-C measured 75.332 degrees.",
+                "swath_width_km": 1620.0,
+                "velocity_frame": null
+              }
+            ],
+            "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+          },
+          {
+            "chosen_option_id": "nadir-cone-47.564deg",
+            "conflict_id": "incidence-angle-vs-cone-angle",
+            "description": "JAXA reports a nominal 55 degree incidence angle at the ground, while TAT-C requires a 47.564 degree cone angle from nadir. They are different angle definitions and must not be interchanged.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs"
+                ],
+                "incidence_angle_deg": 55.0,
+                "option_id": "ground-incidence-55deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "JAXA nominal ground incidence angle of 55 degrees; not a TAT-C cone angle.",
+                "swath_width_km": null,
+                "velocity_frame": null
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": 47.564,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "nadir-cone-47.564deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "TAT-C measured cone angle of 47.564 degrees from the geodetic nadir, corresponding to about 55 degrees ground incidence.",
+                "swath_width_km": null,
+                "velocity_frame": null
+              }
+            ],
+            "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+          },
+          {
+            "chosen_option_id": "inertial",
+            "conflict_id": "velocity-frame",
+            "description": "The scan-arc center is within about 0.5 degrees of the inertial velocity but up to 4.3 degrees from the Earth-fixed ground-track direction. The source distinguishes these frames.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "earth-fixed",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "Earth-fixed velocity frame, aligned with the ground track as for a yaw-steered spacecraft.",
+                "swath_width_km": null,
+                "velocity_frame": "earth_fixed"
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "inertial",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "Inertial velocity frame, aligned with the orbit plane as observed for GCOM-W.",
+                "swath_width_km": null,
+                "velocity_frame": "inertial"
+              }
+            ],
+            "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+          }
+        ],
+        "source_revision": {
+          "authority": "TAT-C 3.6.0 validation documentation and JAXA GCOM-W/AMSR2 specifications",
+          "checked_at_utc": "2026-10-27T00:00:00Z",
+          "evidence_ids": [
+            "tatc-amsr2-validation",
+            "tatc-amsr2-nadir-reference",
+            "tatc-amsr2-along-track-view",
+            "tatc-amsr2-geometry-check",
+            "tatc-amsr2-observations",
+            "tatc-amsr2-orbit-residual",
+            "tatc-amsr2-channel-geometry",
+            "jaxa-amsr2-specs",
+            "jaxa-gcom-w-status",
+            "jaxa-gcom-w-regular-observation",
+            "jaxa-amsr2-passive-microwave"
+          ],
+          "revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+          "summary": "Cone, scan sector, velocity frame, and validation checks come from the TAT-C 3.6.0 AMSR2 validation; JAXA supplies the nominal/product sector distinction, incidence-angle meaning, channel beam width, and mission status. The source set was checked on 2026-10-27."
+        },
+        "spacecraft": {
+          "aliases": [
+            "GCOM-W",
+            "SHIZUKU",
+            "GCOM-W1 (SHIZUKU)"
+          ],
+          "name": "GCOM-W1",
+          "norad_id": 38337,
+          "orbit_provider": "celestrak",
+          "orbit_provider_identifier": "GCOM-W1"
+        },
+        "superseded_refresh_failures": []
+      }
+    ],
+    "message": "Choose an exact configuration_id and revision before preparing a study. The lookup did not select a revision.",
+    "selection": null,
+    "selection_required": true,
+    "status": "candidates_found"
+  },
+  "prepared_proposal": {
+    "acceptance": {
+      "instruction": "Present the chosen source options, approximations, warnings, region, grid, window, and the modeled and unresolved dates. If they accept, call the conical finish tool with this exact setup revision and accept_setup=true. An accepted applicability assumption is part of this revision. Any change to a consequential setting requires a new preparation and acceptance. A partial-date result must be described as partial, not complete.",
+      "required": true,
+      "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52"
+    },
+    "applicability": {
+      "assumed_hours": 0.0,
+      "assumed_intervals": [],
+      "assumptions": [],
+      "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+      "established_hours": 1.0,
+      "established_intervals": [
+        {
+          "end_utc_exclusive": "2026-10-27T00:00:00Z",
+          "start_utc": "2012-08-10T00:00:00Z"
+        }
+      ],
+      "modeled_hours": 1.0,
+      "modeled_intervals": [
+        {
+          "basis": "established",
+          "end_utc_exclusive": "2026-10-05T01:00:00Z",
+          "start_utc": "2026-10-05T00:00:00Z"
+        }
+      ],
+      "requested_window": {
+        "end_utc_exclusive": "2026-10-05T01:00:00Z",
+        "start_utc": "2026-10-05T00:00:00Z"
+      },
+      "status": "complete",
+      "unresolved_hours": 0.0,
+      "unresolved_intervals": []
+    },
+    "applicability_status": "complete",
+    "approximation_status": "approximate",
+    "approximations": [
+      {
+        "affected_parameters": [
+          "geometry.along_track_field_of_view"
+        ],
+        "approximation_id": "along-track-view-width",
+        "description": "A fixed 1 degree along-track field of view stands in for the motion of the scanned arc over an integration time and sets the instantaneous footprint width.",
+        "evidence_ids": [
+          "tatc-amsr2-along-track-view"
+        ],
+        "impact": "The cone-crossing epoch is not moved, but the footprint extent and the TAT-C in-field-of-view validity check depend on this value; footprint area is not a measured integration footprint."
+      },
+      {
+        "affected_parameters": [
+          "geometry.cone_angle",
+          "geometry.scan_center_azimuth",
+          "geometry.scan_half_width"
+        ],
+        "approximation_id": "measured-cone-and-sector",
+        "description": "The cone angle, scan center, and half width are medians measured from one day of L1C footprint centers; scan jitter and channel-dependent variation are not modeled.",
+        "evidence_ids": [
+          "tatc-amsr2-validation",
+          "tatc-amsr2-observations"
+        ],
+        "impact": "Validation matched 99.95% of observed passes with a 0.27 s 95th-percentile epoch residual; this is one mission day, not a mission-accuracy guarantee."
+      },
+      {
+        "affected_parameters": [
+          "geometry.velocity_frame"
+        ],
+        "approximation_id": "fixed-inertial-attitude",
+        "description": "Spacecraft attitude is modeled as a fixed body alignment with the inertial velocity frame; yaw steering, attitude oscillations, and scan-timing jitter are not modeled.",
+        "evidence_ids": [
+          "tatc-amsr2-validation"
+        ],
+        "impact": "The validation measured the arc center within about 0.5 degrees of inertial velocity but up to 4.3 degrees from Earth-fixed velocity; using the wrong frame would rotate the scan arc."
+      }
+    ],
+    "completeness_status": "complete",
+    "configuration": {
+      "applicability": {
+        "basis": "JAXA moved GCOM-W1 to regular observation on 2012-08-10 and listed GCOM-W (AMSR2 mounted) as in operation when the source was retrieved on 2026-10-27. The end is the evidence cutoff, not a claimed mission end date.",
+        "end_utc_exclusive": "2026-10-27T00:00:00Z",
+        "evidence_ids": [
+          "jaxa-gcom-w-regular-observation",
+          "jaxa-gcom-w-status"
+        ],
+        "start_utc": "2012-08-10T00:00:00Z"
+      },
+      "channel": {
+        "center_frequency_ghz": 10.65,
+        "name": "S1",
+        "notes": "Lowest-frequency AMSR2 channel group. The TAT-C validation states that the S1 footprints span the same scan as the other channel groups; the 1.2 degree beam width is recorded for sample-size context and does not change cone-crossing epochs.",
+        "polarization": "V/H"
+      },
+      "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+      "evidence": [
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-validation",
+          "locator": "Test 2, Scan Geometry, results and paragraph",
+          "supports": [
+            "geometry.cone_angle",
+            "geometry.scan_center_azimuth",
+            "geometry.scan_half_width",
+            "geometry.scan_sample_spacing",
+            "geometry.velocity_frame"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-nadir-reference",
+          "locator": "Test 2, Scan Geometry, setup paragraph before the cone-angle calculation",
+          "supports": [
+            "geometry.nadir_reference"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-along-track-view",
+          "locator": "Test 3, Footprints, candidate list entry for the conical instrument",
+          "supports": [
+            "geometry.along_track_field_of_view",
+            "approximation.along_track_view_width"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-geometry-check",
+          "locator": "Test 2 results table and Test 3 swath paragraph",
+          "supports": [
+            "geometry_check.scan_geometry"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-observations",
+          "locator": "Test 4, Observations, summary of results",
+          "supports": [
+            "geometry_check.observation_timing"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-orbit-residual",
+          "locator": "Test 1, Orbit, results and paragraph",
+          "supports": [
+            "geometry_check.orbit_reference_residual"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+          "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+          "evidence_id": "jaxa-amsr2-specs",
+          "locator": "AMSR2 Specifications: Scan and rate; Swath width; Incidence angle; AMSR2 Channel Set, 10.65 GHz row",
+          "supports": [
+            "geometry.beam_width",
+            "source_conflict.scan_sector",
+            "source_conflict.incidence_vs_cone",
+            "channel.geometry"
+          ],
+          "title": "GCOM-W (AMSR2 mounted): AMSR2 Specifications",
+          "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+        },
+        {
+          "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+          "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+          "evidence_id": "jaxa-gcom-w-status",
+          "locator": "AMSR-related Satellite Catalog status and Satellite Specifications",
+          "supports": [
+            "applicability.end",
+            "spacecraft.identity"
+          ],
+          "title": "GCOM-W (AMSR2 mounted)",
+          "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+        },
+        {
+          "authority": "Japan Aerospace Exploration Agency (JAXA)",
+          "document_revision": "JAXA GCOM-W topics page, updated 2012-08-10; retrieved 2026-10-27",
+          "evidence_id": "jaxa-gcom-w-regular-observation",
+          "locator": "Aug. 10, 2012 Updated topic",
+          "supports": [
+            "applicability.start"
+          ],
+          "title": "SHIZUKU (GCOM-W1) Regular Observation Operations",
+          "url": "https://global.jaxa.jp/projects/sat/gcom_w/topics.html"
+        },
+        {
+          "authority": "TAT-C project (Arizona State University)",
+          "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+          "evidence_id": "tatc-amsr2-channel-geometry",
+          "locator": "Reference Data, S1 group description",
+          "supports": [
+            "channel.geometry"
+          ],
+          "title": "Conical Scanner Validation: AMSR2",
+          "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+        },
+        {
+          "authority": "Japan Aerospace Exploration Agency (JAXA)",
+          "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+          "evidence_id": "jaxa-amsr2-passive-microwave",
+          "locator": "AMSR2 Overview, first paragraph",
+          "supports": [
+            "geometry.illumination_requirement"
+          ],
+          "title": "GCOM-W (AMSR2 mounted): AMSR2 Overview",
+          "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+        }
+      ],
+      "evidence_note": "Full evidence excerpts and interpretations are retained in the temporary store. Retrieve them with get_study_setup.",
+      "geometry": {
+        "along_track_field_of_view": {
+          "unit": "degree",
+          "value": 1.0
+        },
+        "beam_width": {
+          "unit": "degree",
+          "value": 1.2
+        },
+        "cone_angle": {
+          "unit": "degree",
+          "value": 47.564
+        },
+        "illumination_requirement": "none",
+        "illumination_requirement_basis": null,
+        "illumination_requirement_note": null,
+        "model_family": "conical",
+        "nadir_reference": "geodetic",
+        "scan_center_azimuth": {
+          "unit": "degree",
+          "value": 0.498
+        },
+        "scan_half_width": {
+          "unit": "degree",
+          "value": 75.332
+        },
+        "scan_sample_spacing": {
+          "unit": "degree",
+          "value": 0.622
+        },
+        "velocity_frame": "inertial"
+      },
+      "instrument": "AMSR2",
+      "operating_mode": "conical_scan_40_rpm_product_sector",
+      "revision": "2026-10-27.1",
+      "schema_version": "conical-configuration-v2",
+      "software": {
+        "python": "3.12.3",
+        "server": "tatc-ai-mcp-server",
+        "sgp4": "2.27",
+        "skyfield": "1.55",
+        "tatc": "3.6.0"
+      },
+      "source_revision": {
+        "authority": "TAT-C 3.6.0 validation documentation and JAXA GCOM-W/AMSR2 specifications",
+        "checked_at_utc": "2026-10-27T00:00:00Z",
+        "evidence_ids": [
+          "tatc-amsr2-validation",
+          "tatc-amsr2-nadir-reference",
+          "tatc-amsr2-along-track-view",
+          "tatc-amsr2-geometry-check",
+          "tatc-amsr2-observations",
+          "tatc-amsr2-orbit-residual",
+          "tatc-amsr2-channel-geometry",
+          "jaxa-amsr2-specs",
+          "jaxa-gcom-w-status",
+          "jaxa-gcom-w-regular-observation",
+          "jaxa-amsr2-passive-microwave"
+        ],
+        "revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+        "summary": "Cone, scan sector, velocity frame, and validation checks come from the TAT-C 3.6.0 AMSR2 validation; JAXA supplies the nominal/product sector distinction, incidence-angle meaning, channel beam width, and mission status. The source set was checked on 2026-10-27."
+      },
+      "spacecraft": {
+        "aliases": [
+          "GCOM-W",
+          "SHIZUKU",
+          "GCOM-W1 (SHIZUKU)"
+        ],
+        "name": "GCOM-W1",
+        "norad_id": 38337,
+        "orbit_provider": "celestrak",
+        "orbit_provider_identifier": "GCOM-W1"
+      },
+      "tatc_mapping": {
+        "conversion_notes": [
+          "All angles were supplied in degrees and passed to TAT-C without changing their meaning.",
+          "The cone angle is measured from the configured nadir reference, not a ground incidence angle.",
+          "The along-track field of view is the configured approximation for integration-time motion; it is not an integration-time input.",
+          "Beam width and scan sample spacing, when present, affect TAT-C sample-size and sample-spacing helpers, not cone-crossing epochs."
+        ],
+        "field_of_regard_deg": 98.128,
+        "field_of_regard_source": "TAT-C ConicalInstrument derives field_of_regard from cone_angle and along_track_field_of_view, capped at 180 degrees.",
+        "instrument_class": "tatc.schemas.ConicalInstrument",
+        "modeled_swath_width_km_at_omm_mean_altitude": 1622.806,
+        "nadir_reference_source": "tatc.schemas.ConicalInstrument.nadir_reference",
+        "omm_mean_altitude_km": 709.643,
+        "req_target_sunlit": null,
+        "tatc_version": "3.6.0",
+        "velocity_frame_source": "tatc.schemas.Attitude(velocity_frame=...) on the satellite; the instrument inherits the body frame and does not set its own."
+      }
+    },
+    "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
+    "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+    "configuration_revision": "2026-10-27.1",
+    "consequential_settings": [
+      {
+        "setting": "window",
+        "value": {
+          "end_utc_exclusive": "2026-10-05T01:00:00Z",
+          "start_utc": "2026-10-05T00:00:00Z"
+        },
+        "why": "Event membership and daily accounting depend on the exact UTC window."
+      },
+      {
+        "setting": "region",
+        "value": [
+          0.0,
+          -65.0,
+          10.0,
+          -55.0
+        ],
+        "why": "Cell centers and geodesic cell areas are derived from the region."
+      },
+      {
+        "setting": "grid",
+        "value": {
+          "cell_count": 4,
+          "columns": 2,
+          "rows": 2
+        },
+        "why": "Cell centers, cell identities, and area accounting depend on the grid."
+      },
+      {
+        "setting": "satellite_orbit",
+        "value": {
+          "name": "GCOM-W1 (SHIZUKU)",
+          "norad_id": 38337,
+          "omm_epoch_utc": "2026-10-04T07:07:22.400000Z",
+          "omm_hash": "6043e7bea62cf9edaac639bf060f619db10f9c276b39c80099fafdc1c59ba4b2",
+          "omm_mean_altitude_km": 709.643
+        },
+        "why": "The orbit epoch and element set change propagation and event times."
+      },
+      {
+        "setting": "configuration",
+        "value": {
+          "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+          "digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
+          "revision": "2026-10-27.1"
+        },
+        "why": "Geometry, frames, evidence, interpolations, and approximations define the study."
+      },
+      {
+        "setting": "source_choices",
+        "value": [
+          {
+            "chosen_option_id": "product-75deg",
+            "conflict_id": "scan-sector-nominal-vs-product",
+            "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+          },
+          {
+            "chosen_option_id": "nadir-cone-47.564deg",
+            "conflict_id": "incidence-angle-vs-cone-angle",
+            "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+          },
+          {
+            "chosen_option_id": "inertial",
+            "conflict_id": "velocity-frame",
+            "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+          }
+        ],
+        "why": "The chosen sector, angle interpretation, and frame must be the accepted ones."
+      },
+      {
+        "setting": "approximations",
+        "value": [
+          "along-track-view-width",
+          "measured-cone-and-sector",
+          "fixed-inertial-attitude"
+        ],
+        "why": "Accepted approximations remain attached to the result."
+      },
+      {
+        "setting": "applicability",
+        "value": {
+          "assumed_hours": 0.0,
+          "assumed_intervals": [],
+          "assumptions": [],
+          "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+          "established_hours": 1.0,
+          "established_intervals": [
+            {
+              "end_utc_exclusive": "2026-10-27T00:00:00Z",
+              "start_utc": "2012-08-10T00:00:00Z"
+            }
+          ],
+          "modeled_hours": 1.0,
+          "modeled_intervals": [
+            {
+              "basis": "established",
+              "end_utc_exclusive": "2026-10-05T01:00:00Z",
+              "start_utc": "2026-10-05T00:00:00Z"
+            }
+          ],
+          "requested_window": {
+            "end_utc_exclusive": "2026-10-05T01:00:00Z",
+            "start_utc": "2026-10-05T00:00:00Z"
+          },
+          "status": "complete",
+          "unresolved_hours": 0.0,
+          "unresolved_intervals": []
+        },
+        "why": "Established dates, accepted study assumptions, modeled intervals, and unresolved dates define what can be calculated."
+      },
+      {
+        "setting": "software",
+        "value": {
+          "python": "3.12.3",
+          "server": "tatc-ai-mcp-server",
+          "sgp4": "2.27",
+          "skyfield": "1.55",
+          "tatc": "3.6.0"
+        },
+        "why": "A TAT-C or Python change can change numerical results."
+      },
+      {
+        "setting": "orbit_direction_filter",
+        "value": "both",
+        "why": "A one-sided pass filter changes which viewing events are counted."
+      },
+      {
+        "setting": "registry_revision",
+        "value": {
+          "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+          "refresh_uncertainty": [],
+          "revision": "2026-10-27.1",
+          "source": "reviewed_shared",
+          "source_change_notices": []
+        },
+        "why": "The exact source revision and known source changes define the configuration accepted for this study."
+      }
+    ],
+    "draft_id": "<draft>",
+    "evidence_note": "Viewing events are modeled access at grid-cell centers. This does not confirm an actual acquisition, cloud-free pixels, or usable imagery.",
+    "geometry_checks": [
+      {
+        "check_id": "cone-angle-consistency",
+        "description": "Median measured cone angle across the analysis day.",
+        "evidence_ids": [
+          "tatc-amsr2-geometry-check"
+        ],
+        "geometry_parameter": "geometry.cone_angle",
+        "method": "TAT-C 3.6.0 validation Test 2, median and standard deviation of per-scan measured cone angles.",
+        "reported_value": 47.564,
+        "status": "passed",
+        "tolerance": 0.1,
+        "unit": "degree"
+      },
+      {
+        "check_id": "scan-sector-consistency",
+        "description": "Measured product scan-sector half width and center.",
+        "evidence_ids": [
+          "tatc-amsr2-geometry-check"
+        ],
+        "geometry_parameter": "geometry.scan_half_width",
+        "method": "TAT-C 3.6.0 validation Test 2, median first/last sample azimuths in the inertial frame.",
+        "reported_value": 75.332,
+        "status": "passed",
+        "tolerance": 0.1,
+        "unit": "degree"
+      },
+      {
+        "check_id": "swath-width-agreement",
+        "description": "Difference between the TAT-C conical-instrument swath and the observed arc end-to-end distance.",
+        "evidence_ids": [
+          "tatc-amsr2-geometry-check"
+        ],
+        "geometry_parameter": null,
+        "method": "TAT-C 3.6.0 validation Test 3, conical instrument swath width minus observed swath width.",
+        "reported_value": 2.83,
+        "status": "passed",
+        "tolerance": 3.0,
+        "unit": "km"
+      },
+      {
+        "check_id": "observation-timing",
+        "description": "95th-percentile absolute difference between predicted cone-crossing epochs and observed passes.",
+        "evidence_ids": [
+          "tatc-amsr2-observations"
+        ],
+        "geometry_parameter": null,
+        "method": "TAT-C 3.6.0 validation Test 4, conical instrument epoch versus observed cone crossing.",
+        "reported_value": 0.27,
+        "status": "passed",
+        "tolerance": 1.0,
+        "unit": "s"
+      },
+      {
+        "check_id": "orbit-reference-residual",
+        "description": "Mission-reference along-track orbit residual eight days after the TLE epoch.",
+        "evidence_ids": [
+          "tatc-amsr2-orbit-residual"
+        ],
+        "geometry_parameter": null,
+        "method": "TAT-C 3.6.0 validation Test 1, propagated TLE versus reported GCOM-W position, 95th percentile.",
+        "reported_value": 1.662,
+        "status": "limited",
+        "tolerance": 2.0,
+        "unit": "km"
+      },
+      {
+        "check_id": "along-track-view-approximation",
+        "description": "Integration-time/view-width approximation for the along-track field of view.",
+        "evidence_ids": [
+          "tatc-amsr2-along-track-view"
+        ],
+        "geometry_parameter": "geometry.along_track_field_of_view",
+        "method": "TAT-C 3.6.0 validation Test 3/Test 5, fixed 1 degree along-track view; Test 5 also evaluates time-step-tailored widths.",
+        "reported_value": 1.0,
+        "status": "limited",
+        "tolerance": null,
+        "unit": "degree"
+      }
+    ],
+    "grid": {
+      "cell_count": 4,
+      "columns": 2,
+      "max_cell_axis_span_deg": 5.0,
+      "rows": 2
+    },
+    "instrument": "AMSR2",
+    "interpretation": {
+      "limitations": [
+        "The cone angle, scan center, and half width are medians measured from one day of L1C footprints; per-scan and per-channel variation is not modeled.",
+        "The 1 degree along-track field of view approximates integration-time motion and footprint width; it is not a measured integration time.",
+        "The product sector is wider than JAXA's nominal performance-guarantee sector. Results describe the product scan, not the guaranteed nominal performance.",
+        "Applicability ends at the source retrieval date (2026-10-27), not at a documented mission end date; later dates are not established.",
+        "The TAT-C validation compares one analysis day of mission footprints. It does not establish general mission accuracy for this or other dates."
+      ],
+      "selected_mode": "conical_scan_40_rpm_product_sector",
+      "summary": "AMSR2 on GCOM-W1 is modeled as a forward-looking conical scanner in the inertial velocity frame using the product scan sector measured by the TAT-C 3.6.0 validation. The cone angle is the angle from the geodetic nadir, not the roughly 55 degree ground incidence angle."
+    },
+    "limits": [
+      "Modeled orbital access is not confirmation of an actual instrument acquisition.",
+      "Cloud conditions and retrieval quality are not modeled.",
+      "Grid-cell center sampling is not pixel-resolution mapping; an observed cell does not mean every point in that cell or part of the ROI was viewed.",
+      "The within-14-day window relative to the latest OMM epoch is our chosen request guardrail, not a guarantee of prediction accuracy.",
+      "A daily observed area counts each visited cell once per day; it is not continuous observation time.",
+      "Field-of-regard envelopes are retained as event metadata only. Their durations are not viewing duration or uncovered duration.",
+      "Continuous viewing duration and continuous uncovered duration are unavailable for this event-based result.",
+      "Calculations are clipped to each configuration's established applicability and any accepted study assumption. Unresolved dates are reported as unknown, never as zero-access observations.",
+      "Configuration applicability is not orbit availability or a confirmed acquisition schedule; orbit freshness is checked separately.",
+      "The server validates configuration structure, units, ranges, and evidence references; it does not authenticate source text or independently verify the researcher's conversation.",
+      "This is a geometric-access and software-integration exercise, not mission validation or an acquisition schedule.",
+      "Results and drafts expire 24 hours after saving; an earlier server restart clears them and capacity eviction can remove older entries.",
+      "Configuration applicability status: complete. Modeled intervals: [2026-10-05T00:00:00Z, 2026-10-05T01:00:00Z). Unresolved intervals are unknown, not zero access.",
+      "Exactly one configuration and one spacecraft are evaluated in this increment; requested window length is 1.0 hours."
+    ],
+    "modeled_hours": 1.0,
+    "next_step": "Ask the researcher to accept this proposal. If accepted, call the conical finish tool with draft_id, accepted_setup_revision set to 'sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52', and accept_setup=true. Do not add legacy geometry arguments to the conical finish call. Full evidence excerpts and rationales remain available through the study setup getter with this draft ID and setup revision.",
+    "orbit_direction_filter": null,
+    "registry_selection": {
+      "base_revision": null,
+      "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+      "current_source_status": "checked",
+      "refresh_uncertainty": [],
+      "revision": "2026-10-27.1",
+      "selection": "explicit_exact_revision",
+      "shared_registry_update_required": false,
+      "source": "reviewed_shared",
+      "source_change_checks": [
+        {
+          "applicability_changes": [],
+          "check_id": "amsr2-initial-inclusion-2026-10-27",
+          "checked_at_utc": "2026-10-27T00:00:00Z",
+          "checked_source_revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+          "evidence_ids": [
+            "tatc-amsr2-validation",
+            "tatc-amsr2-nadir-reference",
+            "tatc-amsr2-along-track-view",
+            "tatc-amsr2-geometry-check",
+            "tatc-amsr2-observations",
+            "tatc-amsr2-orbit-residual",
+            "tatc-amsr2-channel-geometry",
+            "jaxa-amsr2-specs",
+            "jaxa-gcom-w-status",
+            "jaxa-gcom-w-regular-observation",
+            "jaxa-amsr2-passive-microwave"
+          ],
+          "failure_reason": null,
+          "geometry_changes": [],
+          "kind": "initial_inclusion",
+          "new_revision": null,
+          "reported_by": "assistant",
+          "source_evidence": [],
+          "status": "checked",
+          "summary": "The issue #49 evidence bundle records this source set as checked on 2026-10-27. This initial inclusion uses that check and does not claim a later refresh."
+        }
+      ],
+      "source_change_notices": [],
+      "superseded_refresh_failures": []
+    },
+    "roi_bbox": [
+      0.0,
+      -65.0,
+      10.0,
+      -55.0
+    ],
+    "satellite": "GCOM-W1 (SHIZUKU)",
+    "satellites": [
+      {
+        "norad_id": 38337,
+        "omm_age_hours": 16.877,
+        "omm_epoch_utc": "2026-10-04T07:07:22.400000Z",
+        "omm_mean_altitude_km": 709.643,
+        "satellite": "GCOM-W1 (SHIZUKU)"
+      }
+    ],
+    "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
+    "snapshot": {
+      "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
+      "draft_id": "<draft>",
+      "retrieve_with": "get_study_setup",
+      "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
+      "study_kind": "conical"
+    },
+    "source_conflicts": [
+      {
+        "chosen_option_id": "product-75deg",
+        "conflict_id": "scan-sector-nominal-vs-product",
+        "description": "JAXA distinguishes a nominal performance-guarantee scan sector of +/-61 degrees (1450 km) from the wider product sector of +/-75 degrees (1620 km). The TAT-C validation measured a product-sector half-width of 75.332 degrees.",
+        "options": [
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": null,
+            "evidence_ids": [
+              "jaxa-amsr2-specs"
+            ],
+            "incidence_angle_deg": null,
+            "option_id": "nominal-61deg",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": 61.0,
+            "summary": "JAXA nominal performance-guarantee sector: +/-61 degrees, 1450 km swath.",
+            "swath_width_km": 1450.0,
+            "velocity_frame": null
+          },
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": null,
+            "evidence_ids": [
+              "jaxa-amsr2-specs",
+              "tatc-amsr2-validation"
+            ],
+            "incidence_angle_deg": null,
+            "option_id": "product-75deg",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": 75.332,
+            "summary": "JAXA product sector: +/-75 degrees, 1620 km swath; TAT-C measured 75.332 degrees.",
+            "swath_width_km": 1620.0,
+            "velocity_frame": null
+          }
+        ],
+        "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+      },
+      {
+        "chosen_option_id": "nadir-cone-47.564deg",
+        "conflict_id": "incidence-angle-vs-cone-angle",
+        "description": "JAXA reports a nominal 55 degree incidence angle at the ground, while TAT-C requires a 47.564 degree cone angle from nadir. They are different angle definitions and must not be interchanged.",
+        "options": [
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": null,
+            "evidence_ids": [
+              "jaxa-amsr2-specs"
+            ],
+            "incidence_angle_deg": 55.0,
+            "option_id": "ground-incidence-55deg",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": null,
+            "summary": "JAXA nominal ground incidence angle of 55 degrees; not a TAT-C cone angle.",
+            "swath_width_km": null,
+            "velocity_frame": null
+          },
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": 47.564,
+            "evidence_ids": [
+              "tatc-amsr2-validation"
+            ],
+            "incidence_angle_deg": null,
+            "option_id": "nadir-cone-47.564deg",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": null,
+            "summary": "TAT-C measured cone angle of 47.564 degrees from the geodetic nadir, corresponding to about 55 degrees ground incidence.",
+            "swath_width_km": null,
+            "velocity_frame": null
+          }
+        ],
+        "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+      },
+      {
+        "chosen_option_id": "inertial",
+        "conflict_id": "velocity-frame",
+        "description": "The scan-arc center is within about 0.5 degrees of the inertial velocity but up to 4.3 degrees from the Earth-fixed ground-track direction. The source distinguishes these frames.",
+        "options": [
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": null,
+            "evidence_ids": [
+              "tatc-amsr2-validation"
+            ],
+            "incidence_angle_deg": null,
+            "option_id": "earth-fixed",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": null,
+            "summary": "Earth-fixed velocity frame, aligned with the ground track as for a yaw-steered spacecraft.",
+            "swath_width_km": null,
+            "velocity_frame": "earth_fixed"
+          },
+          {
+            "along_track_field_of_view_deg": null,
+            "cone_angle_deg": null,
+            "evidence_ids": [
+              "tatc-amsr2-validation"
+            ],
+            "incidence_angle_deg": null,
+            "option_id": "inertial",
+            "scan_center_azimuth_deg": null,
+            "scan_half_width_deg": null,
+            "summary": "Inertial velocity frame, aligned with the orbit plane as observed for GCOM-W.",
+            "swath_width_km": null,
+            "velocity_frame": "inertial"
+          }
+        ],
+        "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+      }
+    ],
+    "status": "awaiting_acceptance",
+    "unresolved_dates": [],
+    "unresolved_hours": 0.0,
+    "warnings": [
+      "Modeled viewing epochs are not confirmation of an actual instrument acquisition or usable data product.",
+      "Events are sampled at grid-cell centers; an observed cell does not mean every point in the cell or region was viewed.",
+      "The established applicability interval ends at 2026-10-27T00:00:00Z; dates after that are not established for this configuration.",
+      "Approximation along-track-view-width: A fixed 1 degree along-track field of view stands in for the motion of the scanned arc over an integration time and sets the instantaneous footprint width.",
+      "Approximation measured-cone-and-sector: The cone angle, scan center, and half width are medians measured from one day of L1C footprint centers; scan jitter and channel-dependent variation are not modeled.",
+      "Approximation fixed-inertial-attitude: Spacecraft attitude is modeled as a fixed body alignment with the inertial velocity frame; yaw steering, attitude oscillations, and scan-timing jitter are not modeled.",
+      "Source conflict scan-sector-nominal-vs-product resolved to product-75deg: The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles.",
+      "Source conflict incidence-angle-vs-cone-angle resolved to nadir-cone-47.564deg: TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle.",
+      "Source conflict velocity-frame resolved to inertial: The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame.",
+      "No calculation has run. The proposal is awaiting the researcher's acceptance of this setup revision."
+    ],
+    "window_duration_hours": 1.0,
+    "window_end_utc_exclusive": "2026-10-05T01:00:00Z",
+    "window_start_utc": "2026-10-05T00:00:00Z"
+  },
+  "accepted_setup": {
+    "configuration_digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
+    "evidence_note": "Viewing events are modeled access at grid-cell centers. This does not confirm an actual acquisition, cloud-free pixels, or usable imagery.",
+    "limits": [
+      "Modeled orbital access is not confirmation of an actual instrument acquisition.",
+      "Cloud conditions and retrieval quality are not modeled.",
+      "Grid-cell center sampling is not pixel-resolution mapping; an observed cell does not mean every point in that cell or part of the ROI was viewed.",
+      "The within-14-day window relative to the latest OMM epoch is our chosen request guardrail, not a guarantee of prediction accuracy.",
+      "A daily observed area counts each visited cell once per day; it is not continuous observation time.",
+      "Field-of-regard envelopes are retained as event metadata only. Their durations are not viewing duration or uncovered duration.",
+      "Continuous viewing duration and continuous uncovered duration are unavailable for this event-based result.",
+      "Calculations are clipped to each configuration's established applicability and any accepted study assumption. Unresolved dates are reported as unknown, never as zero-access observations.",
+      "Configuration applicability is not orbit availability or a confirmed acquisition schedule; orbit freshness is checked separately.",
+      "The server validates configuration structure, units, ranges, and evidence references; it does not authenticate source text or independently verify the researcher's conversation.",
+      "This is a geometric-access and software-integration exercise, not mission validation or an acquisition schedule.",
+      "Results and drafts expire 24 hours after saving; an earlier server restart clears them and capacity eviction can remove older entries.",
+      "Configuration applicability status: complete. Modeled intervals: [2026-10-05T00:00:00Z, 2026-10-05T01:00:00Z). Unresolved intervals are unknown, not zero access.",
+      "Exactly one configuration and one spacecraft are evaluated in this increment; requested window length is 1.0 hours."
+    ],
+    "result_id": "<result>",
+    "result_kind": "conical_study",
+    "setup_revision": "sha256:44ade2e8c8dd6ee806bf897c28542ba2a9e2f49a9d6e059d846d7566742b3c52",
+    "setup_snapshot": {
+      "applicability": {
+        "assumed_hours": 0.0,
+        "assumed_intervals": [],
+        "assumptions": [],
+        "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+        "established_hours": 1.0,
+        "established_intervals": [
+          {
+            "end_utc_exclusive": "2026-10-27T00:00:00Z",
+            "start_utc": "2012-08-10T00:00:00Z"
+          }
+        ],
+        "modeled_hours": 1.0,
+        "modeled_intervals": [
+          {
+            "basis": "established",
+            "end_utc_exclusive": "2026-10-05T01:00:00Z",
+            "start_utc": "2026-10-05T00:00:00Z"
+          }
+        ],
+        "requested_window": {
+          "end_utc_exclusive": "2026-10-05T01:00:00Z",
+          "start_utc": "2026-10-05T00:00:00Z"
+        },
+        "status": "complete",
+        "unresolved_hours": 0.0,
+        "unresolved_intervals": []
+      },
+      "applicability_assumptions": [],
+      "approximation_ids": [
+        "along-track-view-width",
+        "measured-cone-and-sector",
+        "fixed-inertial-attitude"
+      ],
+      "configuration": {
+        "additional_applicability": [],
+        "applicability": {
+          "basis": "JAXA moved GCOM-W1 to regular observation on 2012-08-10 and listed GCOM-W (AMSR2 mounted) as in operation when the source was retrieved on 2026-10-27. The end is the evidence cutoff, not a claimed mission end date.",
+          "end_utc_exclusive": "2026-10-27T00:00:00Z",
+          "evidence_ids": [
+            "jaxa-gcom-w-regular-observation",
+            "jaxa-gcom-w-status"
+          ],
+          "start_utc": "2012-08-10T00:00:00Z"
+        },
+        "approximation_status": "approximate",
+        "approximations": [
+          {
+            "affected_parameters": [
+              "geometry.along_track_field_of_view"
+            ],
+            "approximation_id": "along-track-view-width",
+            "description": "A fixed 1 degree along-track field of view stands in for the motion of the scanned arc over an integration time and sets the instantaneous footprint width.",
+            "evidence_ids": [
+              "tatc-amsr2-along-track-view"
+            ],
+            "impact": "The cone-crossing epoch is not moved, but the footprint extent and the TAT-C in-field-of-view validity check depend on this value; footprint area is not a measured integration footprint."
+          },
+          {
+            "affected_parameters": [
+              "geometry.cone_angle",
+              "geometry.scan_center_azimuth",
+              "geometry.scan_half_width"
+            ],
+            "approximation_id": "measured-cone-and-sector",
+            "description": "The cone angle, scan center, and half width are medians measured from one day of L1C footprint centers; scan jitter and channel-dependent variation are not modeled.",
+            "evidence_ids": [
+              "tatc-amsr2-validation",
+              "tatc-amsr2-observations"
+            ],
+            "impact": "Validation matched 99.95% of observed passes with a 0.27 s 95th-percentile epoch residual; this is one mission day, not a mission-accuracy guarantee."
+          },
+          {
+            "affected_parameters": [
+              "geometry.velocity_frame"
+            ],
+            "approximation_id": "fixed-inertial-attitude",
+            "description": "Spacecraft attitude is modeled as a fixed body alignment with the inertial velocity frame; yaw steering, attitude oscillations, and scan-timing jitter are not modeled.",
+            "evidence_ids": [
+              "tatc-amsr2-validation"
+            ],
+            "impact": "The validation measured the arc center within about 0.5 degrees of inertial velocity but up to 4.3 degrees from Earth-fixed velocity; using the wrong frame would rotate the scan arc."
+          }
+        ],
+        "channel": {
+          "center_frequency_ghz": 10.65,
+          "name": "S1",
+          "notes": "Lowest-frequency AMSR2 channel group. The TAT-C validation states that the S1 footprints span the same scan as the other channel groups; the 1.2 degree beam width is recorded for sample-size context and does not change cone-crossing epochs.",
+          "polarization": "V/H"
+        },
+        "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+        "evidence": [
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-validation",
+            "excerpt": "AMSR2's lines of sight lie on a cone 47.56 deg from nadir to within about 0.1 deg across the whole scan (an incidence angle of about 55 deg at the ground). The observed arc spans scan azimuths from -74.8 to +75.8 deg (a sector of about 75.3 deg on either side, sampled every 0.62 deg), centered within about 0.5 deg of the inertial velocity at all latitudes, but up to 4.3 deg from the Earth-fixed velocity: like NOAA-20, GCOM-W keeps its attitude aligned with the orbit plane. The center of the arc lies 844 km ahead of the sub-satellite point, and its ends are 1,627 km apart (the swath width).",
+            "interpretation": "This supplies the measured cone angle, scan-sector center and half width, the inertial velocity frame, the measured sample spacing, and the distinction between the 47.564 degree cone angle and the roughly 55 degree ground incidence angle.",
+            "locator": "Test 2, Scan Geometry, results and paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.cone_angle",
+              "geometry.scan_center_azimuth",
+              "geometry.scan_half_width",
+              "geometry.scan_sample_spacing",
+              "geometry.velocity_frame"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-nadir-reference",
+            "excerpt": "For every twentieth scan, the line of sight to each footprint (on the ellipsoid) is computed from the spacecraft position at the scan time and decomposed into a cone angle (from the geodetic nadir) and a scan azimuth (from the horizontal direction of the velocity, positive to the left), relative to both the Earth-fixed and the inertial velocity.",
+            "interpretation": "The reported cone angle is measured from the geodetic nadir, so the TAT-C instrument uses its geodetic nadir reference rather than a geocentric direction.",
+            "locator": "Test 2, Scan Geometry, setup paragraph before the cone-angle calculation",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.nadir_reference"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-along-track-view",
+            "excerpt": "Conical instrument: a ConicalInstrument with the measured cone angle and scan sector (center and half width), in the inertial velocity frame, and a 1 deg along-track field of view (its footprint is the region the arc sweeps as the satellite moves along track by the distance this angle subtends at nadir, about 12 km).",
+            "interpretation": "The 1 degree along-track field of view is a stated approximation for the arc motion over an integration time and footprint width; it is not a measured integration time.",
+            "locator": "Test 3, Footprints, candidate list entry for the conical instrument",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.along_track_field_of_view",
+              "approximation.along_track_view_width"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-geometry-check",
+            "excerpt": "cone angle, median (deg) 47.564; cone angle, std. dev. (deg) 0.097; scan sector center (deg) 0.498; scan sector half-width (deg) 75.332; sample spacing (deg) 0.622; arc end-to-end distance (swath width, km) 1627.163; ... The conical instrument's footprint is this arc, swept along track; its swath width (the cross-track extent of the arc's ends) is within 3 km of the observed swath.",
+            "interpretation": "Reported source checks support the cone and sector values and the measured swath-width comparison; they are mission-reference residuals, not a software integration gate.",
+            "locator": "Test 2 results table and Test 3 swath paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.scan_geometry"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-observations",
+            "excerpt": "The conical instrument matches 99.95% of the observed passes (4,191 of 4,193) with only 7 extra predictions (0.2%), and its epoch matches the observation times to 0.02 s (median) and 0.27 s (95th percentile) everywhere in the scan.",
+            "interpretation": "Supports an engineering tolerance of about one second for event-time comparison and records that this is measured against one day of mission footprints, not a general accuracy guarantee.",
+            "locator": "Test 4, Observations, summary of results",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.observation_timing"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-orbit-residual",
+            "excerpt": "Eight days before its epoch, the TLE reproduces GCOM-W's position to about 1.7 km along track (95th percentile), and to 0.6 km or better across track and radially.",
+            "interpretation": "The mission-reference orbit residual is a limitation on mission-data comparisons; the independent software-integration comparison uses the same orbit fixture for both sides and a separate one-meter tolerance.",
+            "locator": "Test 1, Orbit, results and paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry_check.orbit_reference_residual"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-amsr2-specs",
+            "excerpt": "Scan and rate: Conical scan at 40 rpm. Swath width: Nominal 1450 km, effective 1620 km. The performance guarantee range is +/-61 degrees scanning angle (1450km). The product contains data for a scanning angle of +/-75 degrees (1620km). Incidence angle: Nominal 55 degrees. 10.65 GHz row: beam width 1.2 degrees, ground resolution 24 x 42 km, sampling interval 10 km.",
+            "interpretation": "JAXA distinguishes the nominal performance-guarantee sector (+/-61 degrees, 1450 km) from the product sector (+/-75 degrees, 1620 km), and gives a nominal 55 degree ground incidence angle that is not a cone angle from nadir. The 1.2 degree beam width describes the 10.65 GHz channel and does not set the scan sector.",
+            "locator": "AMSR2 Specifications: Scan and rate; Swath width; Incidence angle; AMSR2 Channel Set, 10.65 GHz row",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.beam_width",
+              "source_conflict.scan_sector",
+              "source_conflict.incidence_vs_cone",
+              "channel.geometry"
+            ],
+            "title": "GCOM-W (AMSR2 mounted): AMSR2 Specifications",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA), Earth Observation Research Center",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-gcom-w-status",
+            "excerpt": "GCOM-W (AMSR2 mounted) [In Operation]. International Designation Code 2012-025A. Launch Date May 18, 2012. Orbiter: Sun-Synchronous Subrecurrent/Recurrent. Altitude 700km. Inclination Approx. 98 degrees.",
+            "interpretation": "Confirms the spacecraft identity and the in-operation status used to bound the applicability evidence, and supports resolving GCOM-W1 to NORAD 38337 with the CelesTrak orbit provider.",
+            "locator": "AMSR-related Satellite Catalog status and Satellite Specifications",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "applicability.end",
+              "spacecraft.identity"
+            ],
+            "title": "GCOM-W (AMSR2 mounted)",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA)",
+            "document_revision": "JAXA GCOM-W topics page, updated 2012-08-10; retrieved 2026-10-27",
+            "evidence_id": "jaxa-gcom-w-regular-observation",
+            "excerpt": "JAXA completed the initial functional verification of the Global Change Observation Mission 1st - Water \"SHIZUKU\" (GCOM-W1) and has moved to the regular observation operation on August 10 as scheduled.",
+            "interpretation": "Establishes 2012-08-10 as the start of regular observation operations for the applicability interval; earlier commissioning data is not claimed.",
+            "locator": "Aug. 10, 2012 Updated topic",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "applicability.start"
+            ],
+            "title": "SHIZUKU (GCOM-W1) Regular Observation Operations",
+            "url": "https://global.jaxa.jp/projects/sat/gcom_w/topics.html"
+          },
+          {
+            "authority": "TAT-C project (Arizona State University)",
+            "document_revision": "TAT-C 3.6.0 validation notebook; analysis day 2026-09-26 with a 2026-10-04 CelesTrak TLE",
+            "evidence_id": "tatc-amsr2-channel-geometry",
+            "excerpt": "This notebook uses the lowest-frequency group (S1, 10.65 GHz, 243 samples per scan), whose footprints span the same scan as the other channels.",
+            "interpretation": "The validated scan geometry comes from the 10.65 GHz S1 group; the shared scan geometry supports using the same cone and sector for this channel, while channel-specific beam effects remain outside the event model.",
+            "locator": "Reference Data, S1 group description",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "channel.geometry"
+            ],
+            "title": "Conical Scanner Validation: AMSR2",
+            "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateConicalAMSR2.html"
+          },
+          {
+            "authority": "Japan Aerospace Exploration Agency (JAXA)",
+            "document_revision": "Retrieved 2026-10-27 from the GCOM-W satellite catalog page",
+            "evidence_id": "jaxa-amsr2-passive-microwave",
+            "excerpt": "The Advanced Microwave Scanning Radiometer 2 (AMSR2) ... is a sensor to observe radiometers, or microwaves emitted naturally from the ground, sea surface and atmosphere, using six different frequency bands ranging from 7 GHz to 89 GHz.",
+            "interpretation": "AMSR2 measures naturally emitted microwave radiation, so this configuration declares no target-sunlight requirement. The absence of an illumination filter is a source-backed setting, not a daylight claim.",
+            "locator": "AMSR2 Overview, first paragraph",
+            "retrieved_at_utc": "2026-10-27T00:00:00Z",
+            "supports": [
+              "geometry.illumination_requirement"
+            ],
+            "title": "GCOM-W (AMSR2 mounted): AMSR2 Overview",
+            "url": "https://www.eorc.jaxa.jp/AMSR/satellite/gcom-w_en.html"
+          }
+        ],
+        "geometry": {
+          "along_track_field_of_view": {
+            "unit": "degree",
+            "value": 1.0
+          },
+          "beam_width": {
+            "unit": "degree",
+            "value": 1.2
+          },
+          "cone_angle": {
+            "unit": "degree",
+            "value": 47.564
+          },
+          "illumination_requirement": "none",
+          "illumination_requirement_basis": null,
+          "illumination_requirement_note": null,
+          "model_family": "conical",
+          "nadir_reference": "geodetic",
+          "scan_center_azimuth": {
+            "unit": "degree",
+            "value": 0.498
+          },
+          "scan_half_width": {
+            "unit": "degree",
+            "value": 75.332
+          },
+          "scan_sample_spacing": {
+            "unit": "degree",
+            "value": 0.622
+          },
+          "velocity_frame": "inertial"
+        },
+        "geometry_checks": [
+          {
+            "check_id": "cone-angle-consistency",
+            "description": "Median measured cone angle across the analysis day.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": "geometry.cone_angle",
+            "method": "TAT-C 3.6.0 validation Test 2, median and standard deviation of per-scan measured cone angles.",
+            "reported_value": 47.564,
+            "status": "passed",
+            "tolerance": 0.1,
+            "unit": "degree"
+          },
+          {
+            "check_id": "scan-sector-consistency",
+            "description": "Measured product scan-sector half width and center.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": "geometry.scan_half_width",
+            "method": "TAT-C 3.6.0 validation Test 2, median first/last sample azimuths in the inertial frame.",
+            "reported_value": 75.332,
+            "status": "passed",
+            "tolerance": 0.1,
+            "unit": "degree"
+          },
+          {
+            "check_id": "swath-width-agreement",
+            "description": "Difference between the TAT-C conical-instrument swath and the observed arc end-to-end distance.",
+            "evidence_ids": [
+              "tatc-amsr2-geometry-check"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 3, conical instrument swath width minus observed swath width.",
+            "reported_value": 2.83,
+            "status": "passed",
+            "tolerance": 3.0,
+            "unit": "km"
+          },
+          {
+            "check_id": "observation-timing",
+            "description": "95th-percentile absolute difference between predicted cone-crossing epochs and observed passes.",
+            "evidence_ids": [
+              "tatc-amsr2-observations"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 4, conical instrument epoch versus observed cone crossing.",
+            "reported_value": 0.27,
+            "status": "passed",
+            "tolerance": 1.0,
+            "unit": "s"
+          },
+          {
+            "check_id": "orbit-reference-residual",
+            "description": "Mission-reference along-track orbit residual eight days after the TLE epoch.",
+            "evidence_ids": [
+              "tatc-amsr2-orbit-residual"
+            ],
+            "geometry_parameter": null,
+            "method": "TAT-C 3.6.0 validation Test 1, propagated TLE versus reported GCOM-W position, 95th percentile.",
+            "reported_value": 1.662,
+            "status": "limited",
+            "tolerance": 2.0,
+            "unit": "km"
+          },
+          {
+            "check_id": "along-track-view-approximation",
+            "description": "Integration-time/view-width approximation for the along-track field of view.",
+            "evidence_ids": [
+              "tatc-amsr2-along-track-view"
+            ],
+            "geometry_parameter": "geometry.along_track_field_of_view",
+            "method": "TAT-C 3.6.0 validation Test 3/Test 5, fixed 1 degree along-track view; Test 5 also evaluates time-step-tailored widths.",
+            "reported_value": 1.0,
+            "status": "limited",
+            "tolerance": null,
+            "unit": "degree"
+          }
+        ],
+        "instrument": "AMSR2",
+        "interpretation": {
+          "limitations": [
+            "The cone angle, scan center, and half width are medians measured from one day of L1C footprints; per-scan and per-channel variation is not modeled.",
+            "The 1 degree along-track field of view approximates integration-time motion and footprint width; it is not a measured integration time.",
+            "The product sector is wider than JAXA's nominal performance-guarantee sector. Results describe the product scan, not the guaranteed nominal performance.",
+            "Applicability ends at the source retrieval date (2026-10-27), not at a documented mission end date; later dates are not established.",
+            "The TAT-C validation compares one analysis day of mission footprints. It does not establish general mission accuracy for this or other dates."
+          ],
+          "selected_mode": "conical_scan_40_rpm_product_sector",
+          "summary": "AMSR2 on GCOM-W1 is modeled as a forward-looking conical scanner in the inertial velocity frame using the product scan sector measured by the TAT-C 3.6.0 validation. The cone angle is the angle from the geodetic nadir, not the roughly 55 degree ground incidence angle."
+        },
+        "operating_mode": "conical_scan_40_rpm_product_sector",
+        "revision": "2026-10-27.1",
+        "schema_version": "conical-configuration-v2",
+        "software": {
+          "python": "3.12.3",
+          "server": "tatc-ai-mcp-server",
+          "sgp4": "2.27",
+          "skyfield": "1.55",
+          "tatc": "3.6.0"
+        },
+        "source_conflicts": [
+          {
+            "chosen_option_id": "product-75deg",
+            "conflict_id": "scan-sector-nominal-vs-product",
+            "description": "JAXA distinguishes a nominal performance-guarantee scan sector of +/-61 degrees (1450 km) from the wider product sector of +/-75 degrees (1620 km). The TAT-C validation measured a product-sector half-width of 75.332 degrees.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "nominal-61deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": 61.0,
+                "summary": "JAXA nominal performance-guarantee sector: +/-61 degrees, 1450 km swath.",
+                "swath_width_km": 1450.0,
+                "velocity_frame": null
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs",
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "product-75deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": 75.332,
+                "summary": "JAXA product sector: +/-75 degrees, 1620 km swath; TAT-C measured 75.332 degrees.",
+                "swath_width_km": 1620.0,
+                "velocity_frame": null
+              }
+            ],
+            "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+          },
+          {
+            "chosen_option_id": "nadir-cone-47.564deg",
+            "conflict_id": "incidence-angle-vs-cone-angle",
+            "description": "JAXA reports a nominal 55 degree incidence angle at the ground, while TAT-C requires a 47.564 degree cone angle from nadir. They are different angle definitions and must not be interchanged.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "jaxa-amsr2-specs"
+                ],
+                "incidence_angle_deg": 55.0,
+                "option_id": "ground-incidence-55deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "JAXA nominal ground incidence angle of 55 degrees; not a TAT-C cone angle.",
+                "swath_width_km": null,
+                "velocity_frame": null
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": 47.564,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "nadir-cone-47.564deg",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "TAT-C measured cone angle of 47.564 degrees from the geodetic nadir, corresponding to about 55 degrees ground incidence.",
+                "swath_width_km": null,
+                "velocity_frame": null
+              }
+            ],
+            "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+          },
+          {
+            "chosen_option_id": "inertial",
+            "conflict_id": "velocity-frame",
+            "description": "The scan-arc center is within about 0.5 degrees of the inertial velocity but up to 4.3 degrees from the Earth-fixed ground-track direction. The source distinguishes these frames.",
+            "options": [
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "earth-fixed",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "Earth-fixed velocity frame, aligned with the ground track as for a yaw-steered spacecraft.",
+                "swath_width_km": null,
+                "velocity_frame": "earth_fixed"
+              },
+              {
+                "along_track_field_of_view_deg": null,
+                "cone_angle_deg": null,
+                "evidence_ids": [
+                  "tatc-amsr2-validation"
+                ],
+                "incidence_angle_deg": null,
+                "option_id": "inertial",
+                "scan_center_azimuth_deg": null,
+                "scan_half_width_deg": null,
+                "summary": "Inertial velocity frame, aligned with the orbit plane as observed for GCOM-W.",
+                "swath_width_km": null,
+                "velocity_frame": "inertial"
+              }
+            ],
+            "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+          }
+        ],
+        "source_revision": {
+          "authority": "TAT-C 3.6.0 validation documentation and JAXA GCOM-W/AMSR2 specifications",
+          "checked_at_utc": "2026-10-27T00:00:00Z",
+          "evidence_ids": [
+            "tatc-amsr2-validation",
+            "tatc-amsr2-nadir-reference",
+            "tatc-amsr2-along-track-view",
+            "tatc-amsr2-geometry-check",
+            "tatc-amsr2-observations",
+            "tatc-amsr2-orbit-residual",
+            "tatc-amsr2-channel-geometry",
+            "jaxa-amsr2-specs",
+            "jaxa-gcom-w-status",
+            "jaxa-gcom-w-regular-observation",
+            "jaxa-amsr2-passive-microwave"
+          ],
+          "revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+          "summary": "Cone, scan sector, velocity frame, and validation checks come from the TAT-C 3.6.0 AMSR2 validation; JAXA supplies the nominal/product sector distinction, incidence-angle meaning, channel beam width, and mission status. The source set was checked on 2026-10-27."
+        },
+        "spacecraft": {
+          "aliases": [
+            "GCOM-W",
+            "SHIZUKU",
+            "GCOM-W1 (SHIZUKU)"
+          ],
+          "name": "GCOM-W1",
+          "norad_id": 38337,
+          "orbit_provider": "celestrak",
+          "orbit_provider_identifier": "GCOM-W1"
+        },
+        "tatc_mapping": {
+          "conversion_notes": [
+            "All angles were supplied in degrees and passed to TAT-C without changing their meaning.",
+            "The cone angle is measured from the configured nadir reference, not a ground incidence angle.",
+            "The along-track field of view is the configured approximation for integration-time motion; it is not an integration-time input.",
+            "Beam width and scan sample spacing, when present, affect TAT-C sample-size and sample-spacing helpers, not cone-crossing epochs."
+          ],
+          "field_of_regard_deg": 98.128,
+          "field_of_regard_source": "TAT-C ConicalInstrument derives field_of_regard from cone_angle and along_track_field_of_view, capped at 180 degrees.",
+          "instrument_class": "tatc.schemas.ConicalInstrument",
+          "modeled_swath_width_km_at_omm_mean_altitude": 1622.806,
+          "nadir_reference_source": "tatc.schemas.ConicalInstrument.nadir_reference",
+          "omm_mean_altitude_km": 709.643,
+          "req_target_sunlit": null,
+          "tatc_version": "3.6.0",
+          "velocity_frame_source": "tatc.schemas.Attitude(velocity_frame=...) on the satellite; the instrument inherits the body frame and does not set its own."
+        }
+      },
+      "consequential_settings": [
+        {
+          "setting": "window",
+          "value": {
+            "end_utc_exclusive": "2026-10-05T01:00:00Z",
+            "start_utc": "2026-10-05T00:00:00Z"
+          },
+          "why": "Event membership and daily accounting depend on the exact UTC window."
+        },
+        {
+          "setting": "region",
+          "value": [
+            0.0,
+            -65.0,
+            10.0,
+            -55.0
+          ],
+          "why": "Cell centers and geodesic cell areas are derived from the region."
+        },
+        {
+          "setting": "grid",
+          "value": {
+            "cell_count": 4,
+            "columns": 2,
+            "rows": 2
+          },
+          "why": "Cell centers, cell identities, and area accounting depend on the grid."
+        },
+        {
+          "setting": "satellite_orbit",
+          "value": {
+            "name": "GCOM-W1 (SHIZUKU)",
+            "norad_id": 38337,
+            "omm_epoch_utc": "2026-10-04T07:07:22.400000Z",
+            "omm_hash": "6043e7bea62cf9edaac639bf060f619db10f9c276b39c80099fafdc1c59ba4b2",
+            "omm_mean_altitude_km": 709.643
+          },
+          "why": "The orbit epoch and element set change propagation and event times."
+        },
+        {
+          "setting": "configuration",
+          "value": {
+            "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+            "digest": "ef2a640fe4577f21c85def862d5d4a0a73e3d48ca18c384b049c0f369cf42249",
+            "revision": "2026-10-27.1"
+          },
+          "why": "Geometry, frames, evidence, interpolations, and approximations define the study."
+        },
+        {
+          "setting": "source_choices",
+          "value": [
+            {
+              "chosen_option_id": "product-75deg",
+              "conflict_id": "scan-sector-nominal-vs-product",
+              "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+            },
+            {
+              "chosen_option_id": "nadir-cone-47.564deg",
+              "conflict_id": "incidence-angle-vs-cone-angle",
+              "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+            },
+            {
+              "chosen_option_id": "inertial",
+              "conflict_id": "velocity-frame",
+              "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+            }
+          ],
+          "why": "The chosen sector, angle interpretation, and frame must be the accepted ones."
+        },
+        {
+          "setting": "approximations",
+          "value": [
+            "along-track-view-width",
+            "measured-cone-and-sector",
+            "fixed-inertial-attitude"
+          ],
+          "why": "Accepted approximations remain attached to the result."
+        },
+        {
+          "setting": "applicability",
+          "value": {
+            "assumed_hours": 0.0,
+            "assumed_intervals": [],
+            "assumptions": [],
+            "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+            "established_hours": 1.0,
+            "established_intervals": [
+              {
+                "end_utc_exclusive": "2026-10-27T00:00:00Z",
+                "start_utc": "2012-08-10T00:00:00Z"
+              }
+            ],
+            "modeled_hours": 1.0,
+            "modeled_intervals": [
+              {
+                "basis": "established",
+                "end_utc_exclusive": "2026-10-05T01:00:00Z",
+                "start_utc": "2026-10-05T00:00:00Z"
+              }
+            ],
+            "requested_window": {
+              "end_utc_exclusive": "2026-10-05T01:00:00Z",
+              "start_utc": "2026-10-05T00:00:00Z"
+            },
+            "status": "complete",
+            "unresolved_hours": 0.0,
+            "unresolved_intervals": []
+          },
+          "why": "Established dates, accepted study assumptions, modeled intervals, and unresolved dates define what can be calculated."
+        },
+        {
+          "setting": "software",
+          "value": {
+            "python": "3.12.3",
+            "server": "tatc-ai-mcp-server",
+            "sgp4": "2.27",
+            "skyfield": "1.55",
+            "tatc": "3.6.0"
+          },
+          "why": "A TAT-C or Python change can change numerical results."
+        },
+        {
+          "setting": "orbit_direction_filter",
+          "value": "both",
+          "why": "A one-sided pass filter changes which viewing events are counted."
+        },
+        {
+          "setting": "registry_revision",
+          "value": {
+            "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+            "refresh_uncertainty": [],
+            "revision": "2026-10-27.1",
+            "source": "reviewed_shared",
+            "source_change_notices": []
+          },
+          "why": "The exact source revision and known source changes define the configuration accepted for this study."
+        }
+      ],
+      "grid": {
+        "cell_count": 4,
+        "columns": 2,
+        "rows": 2
+      },
+      "orbit_direction_filter": null,
+      "region": [
+        0.0,
+        -65.0,
+        10.0,
+        -55.0
+      ],
+      "registry_selection": {
+        "base_revision": null,
+        "configuration_id": "amsr2-gcom-w1-conical-product-sector",
+        "current_source_status": "checked",
+        "refresh_uncertainty": [],
+        "revision": "2026-10-27.1",
+        "selection": "explicit_exact_revision",
+        "shared_registry_update_required": false,
+        "source": "reviewed_shared",
+        "source_change_checks": [
+          {
+            "applicability_changes": [],
+            "check_id": "amsr2-initial-inclusion-2026-10-27",
+            "checked_at_utc": "2026-10-27T00:00:00Z",
+            "checked_source_revision_id": "tatc-3.6.0-jaxa-amsr2-2026-10-27",
+            "evidence_ids": [
+              "tatc-amsr2-validation",
+              "tatc-amsr2-nadir-reference",
+              "tatc-amsr2-along-track-view",
+              "tatc-amsr2-geometry-check",
+              "tatc-amsr2-observations",
+              "tatc-amsr2-orbit-residual",
+              "tatc-amsr2-channel-geometry",
+              "jaxa-amsr2-specs",
+              "jaxa-gcom-w-status",
+              "jaxa-gcom-w-regular-observation",
+              "jaxa-amsr2-passive-microwave"
+            ],
+            "failure_reason": null,
+            "geometry_changes": [],
+            "kind": "initial_inclusion",
+            "new_revision": null,
+            "reported_by": "assistant",
+            "source_evidence": [],
+            "status": "checked",
+            "summary": "The issue #49 evidence bundle records this source set as checked on 2026-10-27. This initial inclusion uses that check and does not claim a later refresh."
+          }
+        ],
+        "source_change_notices": [],
+        "superseded_refresh_failures": []
+      },
+      "satellite": {
+        "name": "GCOM-W1 (SHIZUKU)",
+        "norad_id": 38337,
+        "omm_epoch_utc": "2026-10-04T07:07:22.400000Z",
+        "omm_hash": "6043e7bea62cf9edaac639bf060f619db10f9c276b39c80099fafdc1c59ba4b2",
+        "omm_mean_altitude_km": 709.643
+      },
+      "source_choices": [
+        {
+          "chosen_option_id": "product-75deg",
+          "conflict_id": "scan-sector-nominal-vs-product",
+          "rationale": "The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles."
+        },
+        {
+          "chosen_option_id": "nadir-cone-47.564deg",
+          "conflict_id": "incidence-angle-vs-cone-angle",
+          "rationale": "TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle."
+        },
+        {
+          "chosen_option_id": "inertial",
+          "conflict_id": "velocity-frame",
+          "rationale": "The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+        }
+      ],
+      "window": {
+        "end_utc_exclusive": "2026-10-05T01:00:00Z",
+        "start_utc": "2026-10-05T00:00:00Z"
+      }
+    },
+    "status": "accepted",
+    "storage": {
+      "capacity_entries": 200,
+      "eviction": "least recently saved entries are removed when capacity is exceeded",
+      "note": "The result and its resolved configuration snapshot live together in the temporary in-memory store. There is no durable archive.",
+      "restart_clears": true,
+      "retention_hours": 24
+    },
+    "study_kind": "conical",
+    "warnings": [
+      "Modeled viewing epochs are not confirmation of an actual instrument acquisition or usable data product.",
+      "Events are sampled at grid-cell centers; an observed cell does not mean every point in the cell or region was viewed.",
+      "The established applicability interval ends at 2026-10-27T00:00:00Z; dates after that are not established for this configuration.",
+      "Approximation along-track-view-width: A fixed 1 degree along-track field of view stands in for the motion of the scanned arc over an integration time and sets the instantaneous footprint width.",
+      "Approximation measured-cone-and-sector: The cone angle, scan center, and half width are medians measured from one day of L1C footprint centers; scan jitter and channel-dependent variation are not modeled.",
+      "Approximation fixed-inertial-attitude: Spacecraft attitude is modeled as a fixed body alignment with the inertial velocity frame; yaw steering, attitude oscillations, and scan-timing jitter are not modeled.",
+      "Source conflict scan-sector-nominal-vs-product resolved to product-75deg: The study uses the product scan sector because the TAT-C 3.6.0 AMSR2 validation measured a 75.332 degree half-width from L1C footprints and matched 99.95% of observed passes with that sector. The nominal +/-61 degree performance-guarantee sector is a different configuration; its width is not combined with the measured product-sector angles.",
+      "Source conflict incidence-angle-vs-cone-angle resolved to nadir-cone-47.564deg: TAT-C's ConicalInstrument consumes the angle from nadir. The validation measured 47.564 degrees and separately notes the roughly 55 degree ground incidence, so the 55 degree value is retained as context rather than used as the cone angle.",
+      "Source conflict velocity-frame resolved to inertial: The validation measured the arc center within about 0.5 degree of inertial velocity at all latitudes and up to 4.3 degrees from Earth-fixed velocity, so the study uses the inertial frame."
+    ]
+  }
+}

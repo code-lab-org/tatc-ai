@@ -21,7 +21,7 @@ from tatc.utils import NadirReference, VelocityFrame
 from src import configuration_registry, coverage_core, generic_coverage, result_store
 from src import server as server_module
 from src.instrument_tatc import collect_cell_events
-from src.pointed_config import PointedConfiguration
+from src.pointed_config import PointedConfiguration, configuration_from_snapshot
 from src.tatc_integration import create_orbit_from_omm
 
 REFERENCE_PATH = Path(__file__).resolve().parent / "fixtures" / "sentinel1c_iw_reference.json"
@@ -40,7 +40,11 @@ def _omm():
 
 
 def _configuration():
-    return PointedConfiguration.model_validate_json(
+    return PointedConfiguration.model_validate(_raw_configuration())
+
+
+def _raw_configuration():
+    return json.loads(
         (
             Path(__file__).resolve().parents[1]
             / "data"
@@ -326,7 +330,7 @@ def test_ambiguous_spacecraft_lookup_returns_candidates_without_selecting_one(mo
     second_data["spacecraft"]["name"] = "Sentinel-1D"
     second_data["spacecraft"]["aliases"] = ["Sentinel-1"]
     second_data["spacecraft"]["norad_id"] = 66315
-    second = PointedConfiguration.model_validate(second_data)
+    second = configuration_from_snapshot(second_data)
     metadata = {
         "registry_status": "reviewed_shared",
         "source_change_checks": [],
@@ -359,7 +363,7 @@ def test_ambiguous_spacecraft_lookup_returns_candidates_without_selecting_one(mo
             "off_nadir_reference requires nadir_reference='geodetic'",
         ),
         (lambda data: data["geometry"].update(cross_track_field_of_view={"value": 0, "unit": "degree"}), "cross_track_field_of_view"),
-        (lambda data: data["evidence"].pop(), "evidence"),
+        (lambda data: data["evidence"].pop(), "unknown evidence_id"),
         (lambda data: data.update(operating_mode="EW"), "IW"),
         (lambda data: data["geometry"].update(off_nadir_source_precision_deg=True), "off_nadir_source_precision_deg"),
         (lambda data: data["geometry"].update(maximum_roll_steering_delta_deg=True), "maximum_roll_steering_delta_deg"),
@@ -371,7 +375,19 @@ def test_pointed_configuration_rejects_incompatible_or_unsupported_inputs(mutati
     data = _configuration().portable()
     mutation(data)
     with pytest.raises(ValueError, match=message):
+        configuration_from_snapshot(data)
+
+
+def test_pointed_configuration_rejects_inline_evidence_and_v1():
+    data = _configuration().portable()
+    data.pop("source_claims", None)
+    with pytest.raises(ValueError, match="inline evidence, which is retired"):
         PointedConfiguration.model_validate(data)
+
+    claims = _raw_configuration()
+    claims["schema_version"] = "pointed-configuration-v1"
+    with pytest.raises(ValueError, match="only 'pointed-configuration-v2' is supported"):
+        PointedConfiguration.model_validate(claims)
 
 
 def test_pointed_daylight_basis_requires_evidence_or_unclaimed_assumption():
@@ -379,10 +395,10 @@ def test_pointed_daylight_basis_requires_evidence_or_unclaimed_assumption():
     data["geometry"]["illumination_requirement"] = "target_sunlit"
     data["geometry"]["illumination_requirement_basis"] = "source_evidence"
     with pytest.raises(ValueError, match="source-based target_sunlit setting requires evidence"):
-        PointedConfiguration.model_validate(data)
+        configuration_from_snapshot(data)
 
     data["evidence"][0]["supports"].append("geometry.illumination_requirement")
-    source_backed = PointedConfiguration.model_validate(data)
+    source_backed = configuration_from_snapshot(data)
     assert any(
         "source-backed target-sunlit requirement" in warning
         for warning in source_backed.warnings()
@@ -391,12 +407,12 @@ def test_pointed_daylight_basis_requires_evidence_or_unclaimed_assumption():
     data["geometry"]["illumination_requirement_basis"] = "study_assumption"
     data["geometry"]["illumination_requirement_note"] = "Study sensitivity only."
     data["evidence"][0]["supports"].remove("geometry.illumination_requirement")
-    assumed = PointedConfiguration.model_validate(data)
+    assumed = configuration_from_snapshot(data)
     assert any("not a source-established scientific requirement" in warning for warning in assumed.warnings())
 
     data["evidence"][0]["supports"].append("geometry.illumination_requirement")
     with pytest.raises(ValueError, match="study assumption cannot be source-supported"):
-        PointedConfiguration.model_validate(data)
+        configuration_from_snapshot(data)
 
 
 def test_pointed_prepare_preserves_daylight_assumption_basis():
@@ -407,7 +423,7 @@ def test_pointed_prepare_preserves_daylight_assumption_basis():
         case["target"]["longitude_deg"],
         case["target"]["latitude_deg"],
     )
-    configuration = _configuration().portable()
+    configuration = _raw_configuration()
     configuration["geometry"]["illumination_requirement"] = "target_sunlit"
     configuration["geometry"]["illumination_requirement_basis"] = "source_evidence"
     error, text, _ = _call(
@@ -448,7 +464,9 @@ def test_pointed_prepare_preserves_daylight_assumption_basis():
     assert not error, text
     assert any("not a source-established scientific requirement" in warning for warning in proposal["warnings"])
 
-    configuration["evidence"][0]["supports"].append("geometry.illumination_requirement")
+    configuration["source_claims"][0]["supports"].append(
+        "geometry.illumination_requirement"
+    )
     error, text, _ = _call(
         "prepare_pointed_study",
         {
@@ -476,7 +494,10 @@ def test_pointed_study_rejects_more_than_one_configured_instrument():
             "draft_id": draft["draft_id"],
             "grid_rows": 1,
             "grid_columns": 1,
-            "configuration": [_configuration().portable(), _configuration().portable()],
+            "configuration": [
+                _raw_configuration(),
+                _raw_configuration(),
+            ],
         },
     )
     assert error
@@ -491,7 +512,7 @@ def test_pointed_study_rejects_window_outside_established_applicability():
         fixture["target"]["longitude_deg"],
         fixture["target"]["latitude_deg"],
     )
-    configuration = _configuration().portable()
+    configuration = _raw_configuration()
     configuration["applicability"]["end_utc_exclusive"] = "2026-10-29T11:59:00Z"
     error, text, _ = _call(
         "prepare_pointed_study",
@@ -514,7 +535,7 @@ def test_pointed_study_rejects_conflicting_nadir_references_through_mcp():
         fixture["target"]["longitude_deg"],
         fixture["target"]["latitude_deg"],
     )
-    configuration = _configuration().portable()
+    configuration = _raw_configuration()
     configuration["geometry"]["nadir_reference"] = "geocentric"
     error, text, _ = _call(
         "prepare_pointed_study",
@@ -575,7 +596,7 @@ def test_pointed_warnings_follow_configuration_evidence_and_approximations():
     data["mission_reference_checks"][0]["limitation"] = (
         "The comparison covers a separate product sample."
     )
-    configuration = PointedConfiguration.model_validate(data)
+    configuration = configuration_from_snapshot(data)
     warnings = "\n".join(configuration.warnings())
     assert "Synthetic instrument" in warnings
     assert "Synthetic spacecraft" in warnings

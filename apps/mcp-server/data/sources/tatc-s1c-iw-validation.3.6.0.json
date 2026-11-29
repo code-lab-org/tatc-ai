@@ -1,0 +1,17 @@
+{
+  "schema_version": "source-library-v1",
+  "document_id": "tatc-s1c-iw-validation",
+  "revision": "3.6.0",
+  "authority": "TAT-C project (Arizona State University)",
+  "title": "Side-Looking SAR Validation: Sentinel-1C",
+  "url": "https://tatc.readthedocs.io/en/latest/validation/ValidateSARSentinel1.html",
+  "document_revision": "TAT-C 3.6.0 validation notebook; product analysis day 2026-10-02",
+  "retrieved_at_utc": "2026-10-30T16:17:10Z",
+  "excerpts": [
+    {
+      "excerpt_id": "product-validation-results",
+      "locator": "Reference Data; Tests 2–6; notebook Summary",
+      "text": "For Sentinel-1C products on 2026-10-02, all 402 IW products are right-looking; IW median near/far geodetic look angles are 27.13/40.39 degrees, incidence angles 30.41/45.98 degrees, roll 33.76 degrees, and cross-track field of view 13.26 degrees. Zero-Doppler geometry matches Earth-fixed velocity within 0.00150 degrees. Look angles vary smoothly by up to about 2.5 degrees over the orbit. Fixed-roll Test 6 uses 2,990 edge comparisons and reports near/far cross-track p95 residuals 14.29/20.58 km and maxima 23.83/37.04 km. Fixed-roll IW footprint IoU is median 0.925 and fifth percentile 0.865 over 402 products. Earth-fixed observation-time test reports 750 points, zero missed, absolute p95 0.439 s, maximum 0.495 s. The notebook's along-track field of view is tailored to a roughly 5-second footprint step; that value is not the 0.23-degree physical antenna beam width mapped by this configuration."
+    }
+  ]
+}
