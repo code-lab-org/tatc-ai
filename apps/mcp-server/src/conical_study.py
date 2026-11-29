@@ -58,6 +58,7 @@ from .conical_config import (
 )
 from .instrument_tatc import collect_cell_events, resolved_snapshot
 from .pointed_config import (
+    SCHEMA_VERSION as POINTED_SCHEMA_VERSION,
     PointedConfiguration,
     configuration_from_snapshot as pointed_configuration_from_snapshot,
 )
@@ -617,6 +618,19 @@ def _configuration_error(exc: ValidationError) -> str:
     return "; ".join(parts)
 
 
+def _replay_configuration(configuration: Any) -> Any:
+    """Return the claim-form input for a study-specific configuration."""
+    if isinstance(configuration, (ConicalConfiguration, PointedConfiguration)):
+        data = configuration.model_dump(mode="json")
+        data.pop("evidence", None)
+        data["source_claims"] = [
+            claim.model_dump(mode="json")
+            for claim in configuration.source_claims
+        ]
+        return data
+    return copy.deepcopy(configuration)
+
+
 def _load_configuration(configuration: Any, study_kind: str) -> InstrumentConfiguration:
     expected = PointedConfiguration if study_kind == "pointed" else ConicalConfiguration
     if isinstance(configuration, expected):
@@ -1066,6 +1080,11 @@ def _prepare_study(
             "grid_rows": int(grid_rows),
             "grid_columns": int(grid_columns),
             "configuration": snapshot,
+            "replay_configuration": (
+                _replay_configuration(configuration)
+                if registry_selection is None
+                else None
+            ),
             "registry_selection": registry_selection,
             "applicability_assumptions": [
                 assumption.public() for assumption in assumptions
@@ -1175,16 +1194,14 @@ def _resolve_mixed_configuration(selection: Any) -> Tuple[
     if not isinstance(raw, dict):
         raise ValueError("A study-specific configuration must be an object")
     version = raw.get("schema_version")
-    expected = {
-        "conical-configuration-v1": ConicalConfiguration,
-        "conical-configuration-v2": ConicalConfiguration,
-        "pointed-configuration-v1": PointedConfiguration,
-        "pointed-configuration-v2": PointedConfiguration,
-    }.get(version)
-    if expected is None:
+    if isinstance(version, str) and version.startswith("conical-configuration-"):
+        expected = ConicalConfiguration
+    elif isinstance(version, str) and version.startswith("pointed-configuration-"):
+        expected = PointedConfiguration
+    else:
         raise ValueError(
             f"Unsupported mixed configuration schema_version {version!r}; use a "
-            "supported conical or pointed configuration."
+            "claim-form conical or pointed configuration."
         )
     try:
         return expected.model_validate(raw), None, direction
@@ -1639,7 +1656,17 @@ def prepare_mixed_study(
             )
 
     prepared_configurations = []
-    for configuration, registry_selection, direction_filter in resolved:
+    replay_configurations = {}
+    for index, (
+        configuration,
+        registry_selection,
+        direction_filter,
+    ) in enumerate(resolved):
+        selection = configurations[index]
+        if registry_selection is None:
+            replay_configurations[configuration.configuration_id] = (
+                _replay_configuration(selection["configuration"])
+            )
         configuration_assumptions = _assumptions_for(
             configuration.configuration_id, assumptions
         )
@@ -1856,6 +1883,7 @@ def prepare_mixed_study(
             "grid_rows": int(grid_rows),
             "grid_columns": int(grid_columns),
             "configurations": prepared_configurations,
+            "replay_configurations": replay_configurations,
             "omissions": prepared_omissions,
             "consequential": consequential,
             "proposal": proposal,
@@ -1868,7 +1896,7 @@ def prepare_mixed_study(
 def _configuration_from_mixed_snapshot(snapshot: Dict[str, Any]) -> InstrumentConfiguration:
     if snapshot.get("schema_version") == SCHEMA_VERSION:
         return conical_configuration_from_snapshot(snapshot)
-    if snapshot.get("schema_version") == "pointed-configuration-v1":
+    if snapshot.get("schema_version") == POINTED_SCHEMA_VERSION:
         return pointed_configuration_from_snapshot(snapshot)
     raise ValueError(
         f"Unsupported mixed configuration schema_version "
@@ -2220,6 +2248,9 @@ def _mixed_result_payload(
             "satellites": proposal["consequential"]["satellites"],
         },
         "accepted_choices": accepted_choices,
+        "replay_configurations": copy.deepcopy(
+            proposal.get("replay_configurations", {})
+        ),
         "software": [
             {
                 "configuration_id": item["configuration_id"],
@@ -2752,6 +2783,9 @@ def _result_payload(
             "consequential_settings": proposal["consequential_settings"],
         },
         "accepted_choices": proposal["consequential"]["source_choices"],
+        "replay_configuration": copy.deepcopy(
+            proposal.get("replay_configuration")
+        ),
         "software": {**snapshot["software"], "server_build": server_build()},
         "orbit": {
             "norad_id": stage["satellites"][0]["norad_id"],
@@ -3006,7 +3040,7 @@ def _finish_study(
             f"proposal {proposed_revision!r}. If any consequential setting "
             "changed, prepare the study again and obtain a new acceptance."
         )
-    if proposal["configuration"]["schema_version"] == "pointed-configuration-v1":
+    if proposal["configuration"]["schema_version"] == POINTED_SCHEMA_VERSION:
         configuration = pointed_configuration_from_snapshot(proposal["configuration"])
     elif proposal["configuration"]["schema_version"] == SCHEMA_VERSION:
         configuration = conical_configuration_from_snapshot(proposal["configuration"])

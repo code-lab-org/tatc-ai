@@ -9,7 +9,7 @@ from tatc.schemas import Point, PointedInstrument, Satellite
 from tatc.utils import NadirReference, VelocityFrame
 
 from .conical_tatc import event_rows_from_observations
-from .pointed_config import PointedConfiguration
+from .pointed_config import PointedConfiguration, configuration_from_snapshot
 from .software import software_versions
 from .tatc_integration import create_orbit_from_omm
 
@@ -94,7 +94,7 @@ def resolved_pointed_snapshot(
 
 def collect_pointed_cell_events(task: Dict[str, Any]) -> list[Dict[str, Any]]:
     """Collect every valid pointed viewing epoch for one grid-cell center."""
-    configuration = PointedConfiguration.model_validate(task["configuration"])
+    configuration = configuration_from_snapshot(task["configuration"])
     satellite, _instrument, _altitude = build_pointed_satellite(
         configuration, task["omm_records"]
     )

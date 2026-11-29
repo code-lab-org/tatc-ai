@@ -1321,70 +1321,6 @@
                       "minLength": 1,
                       "type": "string"
                     },
-                    "evidence": {
-                      "items": {
-                        "additionalProperties": false,
-                        "description": "A sourced excerpt that may support fields or remain as background.",
-                        "properties": {
-                          "authority": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "document_revision": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "evidence_id": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "excerpt": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "interpretation": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "locator": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "retrieved_at_utc": {
-                            "format": "date-time",
-                            "type": "string"
-                          },
-                          "supports": {
-                            "description": "Fields directly supported by this excerpt; empty retains context only.",
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "title": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "evidence_id",
-                          "authority",
-                          "title",
-                          "url",
-                          "document_revision",
-                          "locator",
-                          "excerpt",
-                          "retrieved_at_utc",
-                          "interpretation"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
                     "geometry": {
                       "additionalProperties": false,
                       "description": "Typed conical scan geometry in degrees and stated reference frames.",
@@ -1706,53 +1642,44 @@
                       "type": "string"
                     },
                     "schema_version": {
-                      "default": "conical-configuration-v1",
-                      "enum": [
-                        "conical-configuration-v1",
-                        "conical-configuration-v2"
-                      ],
+                      "const": "conical-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
-                      "anyOf": [
-                        {
-                          "items": {
-                            "additionalProperties": false,
-                            "description": "A configuration's use of one excerpt.",
-                            "properties": {
-                              "evidence_id": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "interpretation": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "source": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "supports": {
-                                "items": {
-                                  "type": "string"
-                                },
-                                "type": "array"
-                              }
-                            },
-                            "required": [
-                              "evidence_id",
-                              "source",
-                              "interpretation"
-                            ],
-                            "type": "object"
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "A configuration's use of one excerpt.",
+                        "properties": {
+                          "evidence_id": {
+                            "minLength": 1,
+                            "type": "string"
                           },
-                          "type": "array"
+                          "interpretation": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "supports": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
                         },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null
+                        "required": [
+                          "evidence_id",
+                          "source",
+                          "interpretation"
+                        ],
+                        "type": "object"
+                      },
+                      "minItems": 1,
+                      "type": "array"
                     },
                     "source_conflicts": {
                       "items": {
@@ -1985,6 +1912,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -1995,7 +1923,8 @@
                     "geometry",
                     "source_revision",
                     "interpretation",
-                    "approximation_status"
+                    "approximation_status",
+                    "source_claims"
                   ],
                   "type": "object"
                 },
@@ -2215,70 +2144,6 @@
                       "minLength": 1,
                       "type": "string"
                     },
-                    "evidence": {
-                      "items": {
-                        "additionalProperties": false,
-                        "description": "A sourced excerpt that may support fields or remain as background.",
-                        "properties": {
-                          "authority": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "document_revision": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "evidence_id": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "excerpt": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "interpretation": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "locator": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "retrieved_at_utc": {
-                            "format": "date-time",
-                            "type": "string"
-                          },
-                          "supports": {
-                            "description": "Fields directly supported by this excerpt; empty retains context only.",
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "title": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "evidence_id",
-                          "authority",
-                          "title",
-                          "url",
-                          "document_revision",
-                          "locator",
-                          "excerpt",
-                          "retrieved_at_utc",
-                          "interpretation"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
                     "geometry": {
                       "additionalProperties": false,
                       "description": "Typed conical scan geometry in degrees and stated reference frames.",
@@ -2600,53 +2465,44 @@
                       "type": "string"
                     },
                     "schema_version": {
-                      "default": "conical-configuration-v1",
-                      "enum": [
-                        "conical-configuration-v1",
-                        "conical-configuration-v2"
-                      ],
+                      "const": "conical-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
-                      "anyOf": [
-                        {
-                          "items": {
-                            "additionalProperties": false,
-                            "description": "A configuration's use of one excerpt.",
-                            "properties": {
-                              "evidence_id": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "interpretation": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "source": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "supports": {
-                                "items": {
-                                  "type": "string"
-                                },
-                                "type": "array"
-                              }
-                            },
-                            "required": [
-                              "evidence_id",
-                              "source",
-                              "interpretation"
-                            ],
-                            "type": "object"
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "A configuration's use of one excerpt.",
+                        "properties": {
+                          "evidence_id": {
+                            "minLength": 1,
+                            "type": "string"
                           },
-                          "type": "array"
+                          "interpretation": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "supports": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
                         },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null
+                        "required": [
+                          "evidence_id",
+                          "source",
+                          "interpretation"
+                        ],
+                        "type": "object"
+                      },
+                      "minItems": 1,
+                      "type": "array"
                     },
                     "source_conflicts": {
                       "items": {
@@ -2879,6 +2735,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -2889,7 +2746,8 @@
                     "geometry",
                     "source_revision",
                     "interpretation",
-                    "approximation_status"
+                    "approximation_status",
+                    "source_claims"
                   ],
                   "type": "object"
                 },
@@ -3185,70 +3043,6 @@
                     "configuration_id": {
                       "minLength": 1,
                       "type": "string"
-                    },
-                    "evidence": {
-                      "items": {
-                        "additionalProperties": false,
-                        "description": "A sourced excerpt that may support fields or remain as background.",
-                        "properties": {
-                          "authority": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "document_revision": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "evidence_id": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "excerpt": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "interpretation": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "locator": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "retrieved_at_utc": {
-                            "format": "date-time",
-                            "type": "string"
-                          },
-                          "supports": {
-                            "description": "Fields directly supported by this excerpt; empty retains context only.",
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "title": {
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "url": {
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "evidence_id",
-                          "authority",
-                          "title",
-                          "url",
-                          "document_revision",
-                          "locator",
-                          "excerpt",
-                          "retrieved_at_utc",
-                          "interpretation"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
                     },
                     "geometry": {
                       "additionalProperties": false,
@@ -4184,53 +3978,44 @@
                       "type": "string"
                     },
                     "schema_version": {
-                      "default": "pointed-configuration-v1",
-                      "enum": [
-                        "pointed-configuration-v1",
-                        "pointed-configuration-v2"
-                      ],
+                      "const": "pointed-configuration-v2",
                       "type": "string"
                     },
                     "source_claims": {
-                      "anyOf": [
-                        {
-                          "items": {
-                            "additionalProperties": false,
-                            "description": "A configuration's use of one excerpt.",
-                            "properties": {
-                              "evidence_id": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "interpretation": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "source": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "supports": {
-                                "items": {
-                                  "type": "string"
-                                },
-                                "type": "array"
-                              }
-                            },
-                            "required": [
-                              "evidence_id",
-                              "source",
-                              "interpretation"
-                            ],
-                            "type": "object"
+                      "description": "Sourced claims for this configuration. Each source is 'document_id@revision#excerpt_id' in the shared source library.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "A configuration's use of one excerpt.",
+                        "properties": {
+                          "evidence_id": {
+                            "minLength": 1,
+                            "type": "string"
                           },
-                          "type": "array"
+                          "interpretation": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "source": {
+                            "description": "Reference to a library excerpt: 'document_id@revision#excerpt_id'.",
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "supports": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
                         },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null
+                        "required": [
+                          "evidence_id",
+                          "source",
+                          "interpretation"
+                        ],
+                        "type": "object"
+                      },
+                      "minItems": 1,
+                      "type": "array"
                     },
                     "source_conflicts": {
                       "items": {
@@ -4463,6 +4248,7 @@
                     }
                   },
                   "required": [
+                    "schema_version",
                     "configuration_id",
                     "revision",
                     "instrument",
@@ -4477,7 +4263,8 @@
                     "approximations",
                     "reference_cases",
                     "mission_reference_checks",
-                    "geometry_checks"
+                    "geometry_checks",
+                    "source_claims"
                   ],
                   "type": "object"
                 },

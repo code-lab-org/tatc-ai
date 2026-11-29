@@ -147,9 +147,17 @@ def _single_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
         prepare["configuration_id"] = payload.get("configuration_id")
         prepare["configuration_revision"] = payload.get("configuration_revision")
     else:
-        prepare["configuration"] = _replay_configuration(
-            setup.get("configuration")
+        replay_configuration = payload.get("provenance", {}).get(
+            "replay_configuration"
         )
+        if replay_configuration is None:
+            raise ValueError(
+                f"Study result {payload.get('result_id')!r} predates claim-form "
+                "replay: its saved configuration carries inline evidence, which "
+                "is retired. Re-prepare the study from a claim-form configuration "
+                "to export a replay block."
+            )
+        prepare["configuration"] = _replay_configuration(replay_configuration)
     direction = setup.get("orbit_direction_filter")
     if direction:
         prepare["orbit_direction"] = direction
@@ -172,15 +180,31 @@ def _mixed_replay(payload: Dict[str, Any]) -> Dict[str, Any]:
     rows, columns = payload.get("grid_shape", [None, None])
     configurations = []
     assumptions = []
+    replay_configurations = payload.get("provenance", {}).get(
+        "replay_configurations", {}
+    )
     for item in setup.get("configurations", []):
-        selection = (
-            {
+        if item.get("registry_selection") is not None:
+            selection = {
                 "configuration_id": item.get("configuration_id"),
                 "configuration_revision": item.get("configuration_revision"),
             }
-            if item.get("registry_selection") is not None
-            else {"configuration": _replay_configuration(item.get("configuration"))}
-        )
+        else:
+            replay_configuration = replay_configurations.get(
+                item.get("configuration_id")
+            )
+            if replay_configuration is None:
+                raise ValueError(
+                    f"Study result {payload.get('result_id')!r} predates "
+                    "claim-form replay for configuration "
+                    f"{item.get('configuration_id')!r}: its saved configuration "
+                    "carries inline evidence, which is retired. Re-prepare the "
+                    "study from a claim-form configuration to export a replay "
+                    "block."
+                )
+            selection = {
+                "configuration": _replay_configuration(replay_configuration)
+            }
         if item.get("orbit_direction_filter"):
             selection["orbit_direction"] = item["orbit_direction_filter"]
         configurations.append(selection)
@@ -272,6 +296,9 @@ def build_study_export(result_id: str, payload: Dict[str, Any]) -> Dict[str, Any
             "definitions": payload.get("definitions", {}),
             "storage": payload.get("storage", {}),
             "evidence_note": payload.get("evidence_note"),
+            "accepted_setup_revision": payload.get("provenance", {}).get(
+                "accepted_setup_revision"
+            ),
         },
         "configurations": _configurations(payload),
         "omissions": setup.get("omissions", []) if _mixed(payload) else [],

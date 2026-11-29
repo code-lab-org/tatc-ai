@@ -20,17 +20,12 @@ from src import (
     coverage_core,
     generic_coverage,
     result_store,
-    source_library,
     study_export,
 )
 from src import server as server_module
-from src.conical_config import CLAIM_SCHEMA_VERSION as CONICAL_CLAIM_VERSION
-from src.pointed_config import (
-    CLAIM_SCHEMA_VERSION as POINTED_CLAIM_VERSION,
-    PointedConfiguration,
-)
+from src.conical_config import SCHEMA_VERSION as CONICAL_SCHEMA_VERSION
+from src.pointed_config import SCHEMA_VERSION as POINTED_SCHEMA_VERSION
 from tests.conical_fixtures import load_shared_config
-from tests.test_source_library import _claims_record
 
 REFERENCE_DIR = Path(__file__).resolve().parent / "fixtures"
 CONFIGURATION_DIR = Path(__file__).resolve().parents[1] / "data" / "configurations"
@@ -93,23 +88,6 @@ def _call(name, arguments):
         except ValueError:
             payload = None
     return result.is_error, text, payload
-
-
-def _load_sentinel_inline():
-    configuration = json.loads(SENTINEL_CONFIG.read_text(encoding="utf-8"))
-    if "source_claims" not in configuration:
-        return configuration
-    resolved = PointedConfiguration.model_validate(configuration)
-    inline = {}
-    for key, value in configuration.items():
-        if key == "source_claims":
-            inline["evidence"] = [
-                evidence.model_dump(mode="json") for evidence in resolved.evidence
-            ]
-        else:
-            inline[key] = value
-    inline["schema_version"] = resolved.schema_version
-    return inline
 
 
 def _prepared_mixed_study(
@@ -181,8 +159,8 @@ def test_mixed_preparation_resolves_each_configuration_without_running_events():
         "sentinel-1c-c-sar-iw-fixed-view",
     ]
     assert [item["configuration"]["schema_version"] for item in proposal["configurations"]] == [
-        "conical-configuration-v1",
-        "pointed-configuration-v1",
+        CONICAL_SCHEMA_VERSION,
+        POINTED_SCHEMA_VERSION,
     ]
     assert [item["configuration_revision"] for item in proposal["configurations"]] == [
         "2026-10-27.1",
@@ -572,10 +550,10 @@ def test_daylight_assumption_is_applied_per_configuration_on_shared_spacecraft()
         "does not establish a daylight-only AMSR2 requirement."
     )
     daylight["geometry"]["illumination_requirement_note"] = daylight_note
-    for evidence in daylight["evidence"]:
-        evidence["supports"] = [
+    for claim in daylight["source_claims"]:
+        claim["supports"] = [
             field
-            for field in evidence["supports"]
+            for field in claim["supports"]
             if field != "geometry.illumination_requirement"
         ]
     daylight["interpretation"]["limitations"].append(daylight_note)
@@ -736,35 +714,30 @@ def test_mixed_preparation_rejects_spacecraft_identity_mismatch():
     assert "but staged norad 62261 resolves" in text.lower()
 
 
-def test_mixed_preparation_accepts_both_claim_versions(tmp_path, monkeypatch):
-    claims_amsr2, _ = _claims_record(
-        load_shared_config(), tmp_path, CONICAL_CLAIM_VERSION, prefix="amsr2"
-    )
-    claims_sentinel, _ = _claims_record(
-        _load_sentinel_inline(),
-        tmp_path,
-        POINTED_CLAIM_VERSION,
-        prefix="sentinel",
-    )
+def test_mixed_preparation_accepts_claim_form_study_configurations():
+    conical = load_shared_config()
+    conical["configuration_id"] = "amsr2-gcom-w1-conical-claim-study"
+    conical["revision"] = "fixture-claim-1"
+    sentinel = json.loads(SENTINEL_CONFIG.read_text(encoding="utf-8"))
+    sentinel["configuration_id"] = "sentinel-1c-c-sar-iw-claim-study"
+    sentinel["revision"] = "fixture-claim-1"
 
-    baseline_error, baseline_text, baseline = _prepared_mixed_study()
-    assert not baseline_error, baseline_text
-
-    monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     error, text, proposal = _prepared_mixed_study(
         configurations=[
-            {"configuration": claims_amsr2},
-            {"configuration": claims_sentinel},
+            {"configuration": conical},
+            {"configuration": sentinel},
         ]
     )
 
     assert not error, text
     assert proposal["status"] == "awaiting_acceptance"
-    assert [
-        item["configuration_digest"] for item in proposal["configurations"]
-    ] == [
-        item["configuration_digest"] for item in baseline["configurations"]
+    assert [item["configuration_revision"] for item in proposal["configurations"]] == [
+        "fixture-claim-1",
+        "fixture-claim-1",
     ]
+    assert all(
+        item["configuration"]["evidence"] for item in proposal["configurations"]
+    )
 
 
 def test_mixed_preparation_rejects_a_preexisting_single_configuration_proposal():

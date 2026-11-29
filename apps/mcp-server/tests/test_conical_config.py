@@ -79,9 +79,9 @@ def test_snapshot_round_trips_through_configuration():
 
 def test_missing_geometry_evidence_is_rejected():
     data = _fixture()
-    data["evidence"] = [
+    data["source_claims"] = [
         item
-        for item in data["evidence"]
+        for item in data["source_claims"]
         if item["evidence_id"] != "tatc-amsr2-nadir-reference"
     ]
     data["source_revision"]["evidence_ids"].remove("tatc-amsr2-nadir-reference")
@@ -89,10 +89,10 @@ def test_missing_geometry_evidence_is_rejected():
         ConicalConfiguration.model_validate(data)
 
 
-@pytest.mark.parametrize("field", ["excerpt", "locator", "authority", "document_revision"])
-def test_blank_source_evidence_is_rejected(field):
+@pytest.mark.parametrize("field", ["evidence_id", "interpretation"])
+def test_blank_source_claim_is_rejected(field):
     data = _fixture()
-    data["evidence"][0][field] = " \t\n "
+    data["source_claims"][0][field] = " \t\n "
     with pytest.raises(ValidationError):
         ConicalConfiguration.model_validate(data)
 
@@ -101,12 +101,12 @@ def test_missing_illumination_evidence_is_rejected():
     data = _fixture()
     data["geometry"]["illumination_requirement"] = "target_sunlit"
     data["geometry"]["illumination_requirement_basis"] = "source_evidence"
-    data["evidence"] = [
-        item
-        for item in data["evidence"]
-        if item["evidence_id"] != "jaxa-amsr2-passive-microwave"
-    ]
-    data["source_revision"]["evidence_ids"].remove("jaxa-amsr2-passive-microwave")
+    for claim in data["source_claims"]:
+        claim["supports"] = [
+            field
+            for field in claim["supports"]
+            if field != "geometry.illumination_requirement"
+        ]
     with pytest.raises(ValidationError, match="geometry.illumination_requirement"):
         ConicalConfiguration.model_validate(data)
 
@@ -128,10 +128,10 @@ def test_study_assumption_does_not_claim_illumination_source_support():
     data["geometry"]["illumination_requirement"] = "target_sunlit"
     data["geometry"]["illumination_requirement_basis"] = "study_assumption"
     data["geometry"]["illumination_requirement_note"] = "Study sensitivity only."
-    for evidence in data["evidence"]:
-        evidence["supports"] = [
+    for claim in data["source_claims"]:
+        claim["supports"] = [
             field
-            for field in evidence["supports"]
+            for field in claim["supports"]
             if field != "geometry.illumination_requirement"
         ]
 
@@ -255,8 +255,7 @@ def test_multiple_configurations_are_rejected():
 
 
 def test_fixture_evidence_contains_exact_source_values():
-    data = _fixture()
-    excerpts = " ".join(item["excerpt"] for item in data["evidence"])
+    excerpts = " ".join(item.excerpt for item in _valid().evidence)
     assert "47.56" in excerpts
     assert "75.3" in excerpts
     assert "inertial velocity" in excerpts

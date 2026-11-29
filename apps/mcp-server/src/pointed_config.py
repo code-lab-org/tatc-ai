@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, ValidationError, ValidationInfo, model_validator
+from pydantic.json_schema import (
+    GetJsonSchemaHandler,
+    JsonSchemaValue,
+    SkipJsonSchema,
+)
+from pydantic_core import CoreSchema
 
 from .conical_config import (
     Angle,
@@ -21,10 +28,14 @@ from .conical_config import (
     _utc,
     iso_utc,
 )
-from .source_library import SourceClaim, resolve_claim_form
+from .source_library import (
+    RESOLVED_CONFIGURATION_CONTEXT,
+    SourceClaim,
+    require_claim_schema,
+    resolve_claims,
+)
 
-SCHEMA_VERSION = "pointed-configuration-v1"
-CLAIM_SCHEMA_VERSION = "pointed-configuration-v2"
+SCHEMA_VERSION = "pointed-configuration-v2"
 
 REQUIRED_GEOMETRY_SUPPORT = {
     "identity.instrument",
@@ -381,7 +392,7 @@ class PointedGeometryCheck(_StrictModel):
 class PointedConfiguration(_StrictModel):
     """One complete, sourced pointed-instrument configuration."""
 
-    schema_version: Literal[SCHEMA_VERSION, CLAIM_SCHEMA_VERSION] = SCHEMA_VERSION
+    schema_version: Literal[SCHEMA_VERSION]
     configuration_id: str = Field(min_length=1)
     revision: str = Field(min_length=1)
     instrument: str = Field(min_length=1)
@@ -399,8 +410,15 @@ class PointedConfiguration(_StrictModel):
         ),
     )
     geometry: PointedGeometry
-    evidence: List[SourceEvidence] = Field(default_factory=list)
-    source_claims: Optional[List[SourceClaim]] = Field(default=None, exclude=True)
+    evidence: SkipJsonSchema[List[SourceEvidence]] = Field(default_factory=list)
+    source_claims: List[SourceClaim] = Field(
+        default_factory=list,
+        exclude=True,
+        description=(
+            "Sourced claims for this configuration. Each source is "
+            "'document_id@revision#excerpt_id' in the shared source library."
+        ),
+    )
     source_revision: SourceRevision
     interpretation: Interpretation
     approximation_status: Literal["approximate", "limited"]
@@ -410,14 +428,18 @@ class PointedConfiguration(_StrictModel):
     mission_reference_checks: List[MissionReferenceCheck] = Field(min_length=1)
     geometry_checks: List[PointedGeometryCheck] = Field(min_length=1)
 
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return require_claim_schema(handler(core_schema))
+
     @model_validator(mode="before")
     @classmethod
-    def _resolve_claims(cls, data: Any) -> Any:
-        return resolve_claim_form(
-            data,
-            schema_version=SCHEMA_VERSION,
-            claim_schema_version=CLAIM_SCHEMA_VERSION,
-        )
+    def _resolve_claims(cls, data: Any, info: ValidationInfo) -> Any:
+        if (info.context or {}).get("resolved_configuration"):
+            return data
+        return resolve_claims(data, schema_version=SCHEMA_VERSION)
 
     @model_validator(mode="before")
     @classmethod
@@ -432,9 +454,7 @@ class PointedConfiguration(_StrictModel):
     @model_validator(mode="after")
     def _check_evidence_and_limits(self) -> "PointedConfiguration":
         if not self.evidence:
-            raise ValueError(
-                "configuration requires inline evidence or source_claims"
-            )
+            raise ValueError("configuration requires resolved source_claims")
         evidence_ids = [item.evidence_id for item in self.evidence]
         if len(evidence_ids) != len(set(evidence_ids)):
             raise ValueError("evidence contains duplicate evidence_id values")
@@ -564,6 +584,8 @@ def configuration_from_snapshot(snapshot: Dict[str, Any]) -> PointedConfiguratio
         if key not in ("tatc_mapping", "software")
     }
     try:
-        return PointedConfiguration.model_validate(data)
+        return PointedConfiguration.model_validate(
+            data, context=RESOLVED_CONFIGURATION_CONTEXT
+        )
     except ValidationError as exc:
         raise ValueError(f"Saved pointed configuration is invalid: {exc}") from exc
