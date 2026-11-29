@@ -47,7 +47,10 @@ def test_harness_sends_the_pinned_surface(monkeypatch):
         "Current date and time: 2026-09-18 04:00 UTC.\n\n"
         + surface["server_instructions"]
     )
-    assert source_library.SOURCES_DIR == run_eval.SOURCE_LIBRARY_FIXTURE
+    assert source_library.SOURCES_DIR == harness.source_library_dir
+    names = {path.name for path in source_library.SOURCES_DIR.iterdir()}
+    assert "eval-amsr2-claims-source.json" in names
+    assert "tatc-amsr2-validation.3.6.0.json" in names
 
 
 def test_write_snapshot_rejects_hidden_tools(tmp_path, monkeypatch):

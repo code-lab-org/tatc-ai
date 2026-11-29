@@ -7,8 +7,9 @@ through a repository change; the MCP refresh tool keeps supplied checks and
 candidates in process memory only.
 
 `configurations/amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json` is the
-first reviewed shared configuration. Its source evidence and reported geometry
-checks are retained in the file. The independent TAT-C reference and mission
+first reviewed shared configuration. Its source claims resolve against the
+immutable document revisions in `sources/`, and its reported geometry checks
+are retained in the file. The independent TAT-C reference and mission
 residual record are in `../tests/fixtures/amsr2_conical_reference.json`.
 
 The conical-study tests and evaluation derive a study-specific example from the
@@ -19,16 +20,17 @@ example is not a shared registry entry, and accepting it in a study does not
 promote it. Researchers can still supply a complete study-specific configuration
 directly without a maintainer queue.
 
-The configuration carries the exact normalized geometry, source evidence
-locators and excerpts, source revision, source conflicts and chosen rationale,
+The configuration carries the exact normalized geometry, source claims with
+their interpretations, source revision, source conflicts and chosen rationale,
 reported geometry checks, applicability interval, approximation status, and
-approximations. A geometry check may declare `geometry_parameter` to bind its
-reported value to that parameter; the value must match the configured geometry
-within the check tolerance. Unbound checks remain independent references.
-The server validates the structure and values but does not authenticate the
-source text or turn this file into a mission default.
+approximations. Each claim resolves to one document revision and excerpt
+locator under `sources/`. A geometry check may declare `geometry_parameter` to
+bind its reported value to that parameter; the value must match the configured
+geometry within the check tolerance. Unbound checks remain independent
+references. The server validates the structure and values but does not
+authenticate the source text or turn this file into a mission default.
 
 The fixed independent TAT-C reference and mission-residual record live in
 `apps/mcp-server/tests/fixtures/amsr2_conical_reference.json`. The tool-calling
 eval loads the study configuration above directly, so its settings and source
-evidence have one maintained copy. The independent reference stays separate.
+claims have one maintained copy. The independent reference stays separate.

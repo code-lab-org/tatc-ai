@@ -26,13 +26,11 @@ from src import (
 from src import server as server_module
 from src.conical_config import CLAIM_SCHEMA_VERSION as CONICAL_CLAIM_VERSION
 from src.pointed_config import CLAIM_SCHEMA_VERSION as POINTED_CLAIM_VERSION
+from tests.conical_fixtures import load_shared_config
 from tests.test_source_library import _claims_record
 
 REFERENCE_DIR = Path(__file__).resolve().parent / "fixtures"
 CONFIGURATION_DIR = Path(__file__).resolve().parents[1] / "data" / "configurations"
-AMSR2_CONFIG = (
-    CONFIGURATION_DIR / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-)
 SENTINEL_CONFIG = (
     CONFIGURATION_DIR / "sentinel-1c-c-sar-iw-fixed-view-2026-10-30.1.json"
 )
@@ -348,14 +346,7 @@ def test_known_events_use_exact_epoch_union_and_independent_cell_area(monkeypatc
     fixture = json.loads(
         (REFERENCE_DIR / "mixed_known_events.json").read_text(encoding="utf-8")
     )
-    conical = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    conical = load_shared_config()
     conical["configuration_id"] = "amsr2-gcom-w1-conical-accounting-copy"
     conical["revision"] = "fixture-1"
     selections = [
@@ -551,14 +542,7 @@ def test_known_events_use_exact_epoch_union_and_independent_cell_area(monkeypatc
 
 
 def test_daylight_assumption_is_applied_per_configuration_on_shared_spacecraft():
-    daylight = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    daylight = load_shared_config()
     daylight["configuration_id"] = "amsr2-gcom-w1-daylight-study-assumption"
     daylight["revision"] = "fixture-daylight-1"
     daylight["geometry"]["illumination_requirement"] = "target_sunlit"
@@ -655,14 +639,7 @@ def test_daylight_assumption_is_applied_per_configuration_on_shared_spacecraft()
 
 
 def test_mixed_daylight_study_assumption_rejects_source_support_claim():
-    daylight = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    daylight = load_shared_config()
     daylight["configuration_id"] = "amsr2-daylight-contradictory-evidence"
     daylight["revision"] = "fixture-contradictory-1"
     daylight["geometry"]["illumination_requirement"] = "target_sunlit"
@@ -694,14 +671,7 @@ def test_mixed_preparation_rejects_duplicate_and_unknown_registry_selections():
     assert "no configuration revision" in text.lower()
     assert "not-a-reviewed-configuration" in text
 
-    amsr2 = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    amsr2 = load_shared_config()
     changed_revision = copy.deepcopy(amsr2)
     changed_revision["revision"] = "fixture-other-revision"
     error, text, _ = _prepared_mixed_study(
@@ -725,14 +695,7 @@ def test_mixed_preparation_rejects_duplicate_and_unknown_registry_selections():
 
 
 def test_mixed_preparation_rejects_spacecraft_identity_mismatch():
-    amsr2 = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    amsr2 = load_shared_config()
     amsr2["configuration_id"] = "amsr2-wrong-spacecraft-fixture"
     amsr2["revision"] = "fixture-identity-1"
     amsr2["spacecraft"]["norad_id"] = 62261
@@ -755,16 +718,19 @@ def test_mixed_preparation_rejects_spacecraft_identity_mismatch():
 
 def test_mixed_preparation_accepts_both_claim_versions(tmp_path, monkeypatch):
     claims_amsr2, _ = _claims_record(
-        AMSR2_CONFIG, tmp_path, CONICAL_CLAIM_VERSION, prefix="amsr2"
+        load_shared_config(), tmp_path, CONICAL_CLAIM_VERSION, prefix="amsr2"
     )
     claims_sentinel, _ = _claims_record(
-        SENTINEL_CONFIG, tmp_path, POINTED_CLAIM_VERSION, prefix="sentinel"
+        json.loads(SENTINEL_CONFIG.read_text(encoding="utf-8")),
+        tmp_path,
+        POINTED_CLAIM_VERSION,
+        prefix="sentinel",
     )
-    monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
 
     baseline_error, baseline_text, baseline = _prepared_mixed_study()
     assert not baseline_error, baseline_text
 
+    monkeypatch.setattr(source_library, "SOURCES_DIR", tmp_path)
     error, text, proposal = _prepared_mixed_study(
         configurations=[
             {"configuration": claims_amsr2},
@@ -842,14 +808,7 @@ def test_mixed_workload_limits_are_rejected_before_tatc_resolution(monkeypatch):
     assert error
     assert "between 1 and 12" in text
 
-    amsr2 = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    amsr2 = load_shared_config()
     amsr2["configuration_id"] = "amsr2-gcom-w1-conical-product-sector-study-copy"
     amsr2["revision"] = "fixture-study-copy-1"
     error, text, _ = _prepared_mixed_study(
@@ -942,14 +901,7 @@ def test_mixed_preparation_accepts_the_short_window_144_cell_limit():
 
 
 def test_mixed_preparation_requires_full_window_applicability():
-    amsr2 = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    amsr2 = load_shared_config()
     amsr2["configuration_id"] = "amsr2-gcom-w1-limited-applicability"
     amsr2["revision"] = "fixture-applicability-1"
     amsr2["applicability"]["end_utc_exclusive"] = "2026-10-04T07:20:00Z"
@@ -1552,14 +1504,7 @@ def test_omission_duplicate_is_rechecked_after_staged_name_resolution(monkeypatc
     monkeypatch.setattr(
         generic_coverage.celestrak_client, "get_satellite_info", display_names
     )
-    inline = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    inline = load_shared_config()
     inline["spacecraft"]["aliases"] = ["GCOM-W"]
     error, text, _ = _prepared_mixed_study(
         satellites="GCOM-W1",
@@ -1793,14 +1738,7 @@ def test_partial_failure_after_acceptance_requires_a_new_scope(monkeypatch):
 
 
 def _limited_amsr2(end_utc):
-    configuration = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "configurations"
-            / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
-        ).read_text(encoding="utf-8")
-    )
+    configuration = load_shared_config()
     configuration["configuration_id"] = "amsr2-gcom-w1-limited-applicability"
     configuration["revision"] = "fixture-applicability-1"
     configuration["applicability"]["end_utc_exclusive"] = end_utc

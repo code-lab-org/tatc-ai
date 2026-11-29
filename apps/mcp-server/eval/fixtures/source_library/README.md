@@ -4,8 +4,8 @@ These documents back the `conical_amsr2_claims` eval case, whose
 configuration cites its source as `source_claims`
 (`conical-configuration-v2`) instead of inline evidence. The eval runner
 points `src.source_library.SOURCES_DIR` at this directory for the run, so
-claim resolution reads these records and never the production
-`data/sources` library, which stays empty.
+claim resolution reads these records instead of the production
+`data/sources` library.
 
 `eval-amsr2-claims-source.json` is a deliberately small synthetic
 document: one excerpt whose geometry values match the shared registry
