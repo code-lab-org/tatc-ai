@@ -13,6 +13,7 @@ Read `README.md` before changing the stack or its deployment setup.
 - `apps/chatgpt-bridge/` handles ChatGPT plan sign-in and translates requests. See `docs/providers.md`.
 - `docker-compose.dev.yml` and `docker-compose.deploy.yml` define the development and deployment stacks.
 - `config/` contains Dex and EC2 deployment scripts. `docs/` contains research notebooks.
+- `apps/mcp-server/data/README.md` defines the configuration registry, source library, and claim form; `docs/adr/0003-source-citations-live-in-a-shared-library.md` records why citations moved there.
 
 ## TAT-C first
 
