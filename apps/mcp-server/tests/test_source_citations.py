@@ -81,6 +81,15 @@ def _write_tree(tmp_path, documents, configurations):
         ),
         encoding="utf-8",
     )
+    (data / "pointed_instrument_configuration_registry.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "pointed-instrument-configuration-registry-v1",
+                "entries": [],
+            }
+        ),
+        encoding="utf-8",
+    )
     return data, sources
 
 
@@ -189,6 +198,16 @@ def test_missing_data_dir_fails(tmp_path):
 
     with pytest.raises(checker.SourceCitationError, match="No registry manifest"):
         checker.check_source_citations(tmp_path / "missing", sources)
+
+
+def test_one_missing_registry_manifest_fails(tmp_path):
+    data, sources = _write_tree(tmp_path, [_document("doc-1")], [_configuration()])
+    (data / "pointed_instrument_configuration_registry.json").unlink()
+
+    with pytest.raises(checker.SourceCitationError) as error:
+        checker.check_source_citations(data, sources)
+
+    assert "pointed_instrument_configuration_registry.json" in str(error.value)
 
 
 def test_study_specific_configuration_is_checked(tmp_path):

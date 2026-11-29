@@ -102,10 +102,12 @@ class SourceDocument(_StrictModel):
     @model_validator(mode="after")
     def _check_excerpt_ids(self) -> "SourceDocument":
         ids = [item.excerpt_id for item in self.excerpts]
-        if len(ids) != len(set(ids)):
+        duplicates = sorted({value for value in ids if ids.count(value) > 1})
+        if duplicates:
             raise ValueError(
                 f"document {self.document_id!r} revision {self.revision!r} "
-                "repeats an excerpt_id"
+                "repeats an excerpt_id: "
+                + ", ".join(repr(value) for value in duplicates)
             )
         return self
 
@@ -257,12 +259,21 @@ def resolve_claims(
         )
     parsed: List[SourceClaim] = []
     for raw_claim in claims:
+        evidence_id = (
+            raw_claim.get("evidence_id")
+            if isinstance(raw_claim, Mapping)
+            else None
+        )
+        source = (
+            raw_claim.get("source") if isinstance(raw_claim, Mapping) else None
+        )
         try:
             parsed.append(SourceClaim.model_validate(raw_claim))
         except ValidationError as exc:
             raise ValueError(
                 f"Configuration {identifier!r} revision {revision!r} has an "
-                f"invalid source claim: {exc}"
+                f"invalid source claim (evidence_id {evidence_id!r}, "
+                f"source {source!r}): {exc}"
             ) from exc
     references = ", ".join(claim.source for claim in parsed)
     try:

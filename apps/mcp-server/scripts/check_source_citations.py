@@ -42,19 +42,40 @@ class SourceCitationError(ValueError):
     """A configuration claim does not resolve against the source library."""
 
 
-def _registry_configuration_paths(data_dir: Path) -> tuple[List[Path], int]:
-    """Return configuration files named by the registry manifests."""
+def _registry_configuration_paths(
+    data_dir: Path, *, allow_absent: bool = False
+) -> tuple[List[Path], int]:
+    """Return configuration files named by both registry manifests.
+
+    Both manifests are required whenever either one is present. A tree with
+    neither manifest is allowed only when the caller supplies explicit
+    study-specific configuration paths.
+    """
     paths: List[Path] = []
-    manifests = 0
+    present: List[str] = []
+    missing: List[str] = []
     for name in REGISTRY_FILES:
-        manifest_path = data_dir / name
-        if not manifest_path.exists():
-            continue
-        manifests += 1
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if (data_dir / name).exists():
+            present.append(name)
+        else:
+            missing.append(name)
+    if missing:
+        if allow_absent and not present:
+            return paths, 0
+        if not present:
+            raise SourceCitationError(
+                f"No registry manifest found under {data_dir}; pass --data-dir or "
+                "name study-specific files with --configuration"
+            )
+        raise SourceCitationError(
+            f"Missing registry manifest {missing[0]!r} under {data_dir}; the "
+            "citation check reads both registry manifests"
+        )
+    for name in present:
+        manifest = json.loads((data_dir / name).read_text(encoding="utf-8"))
         for entry in manifest.get("entries", []):
             paths.append(data_dir / entry["configuration_path"])
-    return paths, manifests
+    return paths, len(present)
 
 
 def _supported_version(
@@ -102,12 +123,9 @@ def check_source_citations(
     """
     data_root = Path(data_dir)
     source_root = Path(sources_dir)
-    paths, manifests = _registry_configuration_paths(data_root)
-    if manifests == 0 and not configuration_paths:
-        raise SourceCitationError(
-            f"No registry manifest found under {data_root}; pass --data-dir or "
-            "name study-specific files with --configuration"
-        )
+    paths, _ = _registry_configuration_paths(
+        data_root, allow_absent=bool(configuration_paths)
+    )
     paths.extend(Path(path) for path in configuration_paths)
 
     previous_sources_dir = source_library.SOURCES_DIR
