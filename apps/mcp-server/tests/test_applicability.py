@@ -1,6 +1,6 @@
 """UTC applicability interval and partial-day accounting tests."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 

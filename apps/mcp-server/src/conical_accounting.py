@@ -14,10 +14,8 @@ from statistics import mean, median
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .applicability import (
-    UNMODELED_REASON,
     interval_rows_for_day,
     iso,
-    iso_rows,
     parse_iso,
 )
 from .coverage_core import _utc_days
