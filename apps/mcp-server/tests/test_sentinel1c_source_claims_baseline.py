@@ -7,6 +7,7 @@ claims must not change any of them, entry for entry and in order.
 
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -73,21 +74,38 @@ def _call(name, arguments):
     return result.is_error, text, payload
 
 
+# Setup revisions and digests hash the recorded software versions, so they
+# differ across Python and dependency patch levels. Evidence receipts are
+# compared exactly; only these environment-derived values are normalized.
+_VOLATILE = {
+    "draft_id": "<draft>",
+    "result_id": "<result>",
+    "setup_revision": "<setup>",
+    "configuration_digest": "<digest>",
+    "digest": "<digest>",
+    "software": "<software>",
+}
+_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+
 def _normalize(value):
-    """Replace per-run identifiers so the baseline is reproducible."""
+    """Replace per-run and environment-derived values for a stable baseline."""
     if isinstance(value, dict):
+        software_setting = value.get("setting") == "software"
         return {
             key: (
-                "<draft>"
-                if key == "draft_id"
-                else "<result>"
-                if key == "result_id"
+                "<software>"
+                if software_setting and key == "value"
+                else _VOLATILE[key]
+                if key in _VOLATILE
                 else _normalize(item)
             )
             for key, item in value.items()
         }
     if isinstance(value, list):
         return [_normalize(item) for item in value]
+    if isinstance(value, str):
+        return _DIGEST.sub("sha256:<digest>", value)
     return value
 
 
@@ -174,14 +192,16 @@ def _baseline(library_after_accept=None):
 
 
 def test_sentinel1c_outputs_match_the_pre_migration_baseline():
-    expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    expected = _normalize(json.loads(FIXTURE.read_text(encoding="utf-8")))
     actual, _ = _baseline()
 
     assert actual == expected
 
 
 def test_saved_setup_and_export_keep_receipts_without_the_library(tmp_path):
-    expected = json.loads(FIXTURE.read_text(encoding="utf-8"))["accepted_setup"]
+    expected = _normalize(
+        json.loads(FIXTURE.read_text(encoding="utf-8"))
+    )["accepted_setup"]
     baseline, exported = _baseline(tmp_path / "empty-library")
 
     assert baseline["accepted_setup"] == expected
