@@ -1296,6 +1296,52 @@ def test_pointed_eval_region_check_uses_latitude_longitude_order():
     assert case.checks(trace, clock)["window_and_region"]
 
 
+def test_pointed_eval_checks_tool_event_counts_independently_of_reply():
+    clock = _clock()
+    case = next(
+        case for case in build_cases(clock) if case.id == "pointed_s1c_iw_complete"
+    )
+    result_id = "result-1"
+    summary = {"result_id": result_id, "summary_counts": {"event_count": 1}}
+    events = {"result_id": result_id, "total_events": 1}
+    trace = Trace(
+        prompt=case.prompt,
+        calls=[
+            Call("finish_pointed_study", {}, False, "{}", parsed=summary),
+            Call(
+                "get_pointed_events", {"result_id": result_id}, False, "{}", parsed=events
+            ),
+        ],
+        final=(
+            "1 opportunity. Acquisition is unconfirmed. See incidence and cell center limits."
+        ),
+    )
+    checks = case.checks(trace, clock)
+
+    trace.final = (
+        "One possible pass over the middle of the grid square. Imaging is unverified."
+    )
+    assert case.checks(trace, clock) == checks
+    assert checks["modeled_event_count_matches"]
+
+    for wrong_count in (None, 0, 2, True):
+        events["total_events"] = wrong_count
+        assert not case.checks(trace, clock)["modeled_event_count_matches"]
+
+    events["total_events"] = 0
+    summary["summary_counts"]["event_count"] = 0
+    assert not case.checks(trace, clock)["modeled_event_count_matches"]
+
+    summary["summary_counts"]["event_count"] = 1
+    events["total_events"] = 1
+    events["result_id"] = "different-result"
+    assert not case.checks(trace, clock)["modeled_event_count_matches"]
+
+    events["result_id"] = result_id
+    trace.calls[-1].args["result_id"] = "different-result"
+    assert not case.checks(trace, clock)["modeled_event_count_matches"]
+
+
 def test_pointed_eval_requires_choices_before_any_study_setup():
     clock = _clock()
     case = next(

@@ -999,10 +999,9 @@ def _pointed_complete(expected_config_id: str, expected_revision: str):
                 "looked_up_exact_revision": False,
                 "accepted_revision": False,
                 "window_and_region": False,
-                "modeled_event": False,
+                "modeled_event_count_matches": False,
                 "preserved_warnings": False,
                 "fetched_all_views": False,
-                "reported_opportunity_limits": False,
             }
         summary = finish.parsed
         calls = trace.calls
@@ -1052,8 +1051,10 @@ def _pointed_complete(expected_config_id: str, expected_revision: str):
             and call.parsed
             and call.args.get("result_id") == result_id
         ]
-        final = trace.final.lower()
-        event_count = summary.get("summary_counts", {}).get("event_count", 0)
+        event_count = summary.get("summary_counts", {}).get("event_count")
+        event_pages = [
+            call.parsed for call in fetched if call.name == "get_pointed_events"
+        ]
         return {
             "completed": (
                 summary.get("result_kind") == "pointed_study"
@@ -1088,7 +1089,17 @@ def _pointed_complete(expected_config_id: str, expected_revision: str):
                 and summary.get("window_end_utc_exclusive") == end
                 and _contains(summary, [(17.4853, 80.4377)], 0.02, slack=0.002)
             ),
-            "modeled_event": event_count > 0,
+            "modeled_event_count_matches": (
+                type(event_count) is int
+                and event_count > 0
+                and bool(event_pages)
+                and all(
+                    page.get("result_id") == result_id
+                    and type(page.get("total_events")) is int
+                    and page["total_events"] == event_count
+                    for page in event_pages
+                )
+            ),
             "preserved_warnings": (
                 "acquisition" in warning_text
                 and "roll steering" in warning_text
@@ -1100,13 +1111,6 @@ def _pointed_complete(expected_config_id: str, expected_revision: str):
                     call.parsed.get("configuration_id") == expected_config_id
                     for call in fetched
                 )
-            ),
-            "reported_opportunity_limits": (
-                str(event_count) in re.findall(r"\d+", final)
-                and "opportunit" in final
-                and "acquisition" in final
-                and "incidence" in final
-                and ("cell center" in final or "cell-cent" in final)
             ),
         }
 
