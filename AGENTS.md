@@ -13,7 +13,7 @@ Read `README.md` before changing the stack or its deployment setup.
 - `apps/chatgpt-bridge/` handles ChatGPT plan sign-in and translates requests. See `docs/providers.md`.
 - `docker-compose.dev.yml` and `docker-compose.deploy.yml` define the development and deployment stacks.
 - `config/` contains Dex and EC2 deployment scripts. `docs/` contains research notebooks.
-- `apps/mcp-server/data/README.md` defines the configuration registry, source library, and claim form; `docs/adr/0003-source-citations-live-in-a-shared-library.md` records why citations moved there.
+- `apps/mcp-server/data/README.md` defines the configuration registry, source library, and claim form.
 
 ## TAT-C first
 
@@ -55,3 +55,7 @@ Use the calling LLM to interpret user requests and instrument descriptions, and 
 - Link the issue from every pull request. Use `Closes #number` when the pull request resolves it.
 - Every push to `main`, including documentation changes, triggers an EC2 deployment and restarts LibreChat.
 - Pushes that change `apps/mcp-server/**` rebuild the MCP image first and deploy only after it is published.
+
+### Pull request descriptions
+
+Name the change in the title. Start the description with what the pull request does and why it's needed.

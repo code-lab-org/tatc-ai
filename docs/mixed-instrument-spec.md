@@ -40,7 +40,7 @@ The researcher accepts one complete proposed setup containing consequential mode
 20. As a researcher, I want compact summaries and paged details with consistent provenance, so that I can investigate results without moving the entire dataset through chat.
 21. As a researcher, I want workload limits to account for every configured instrument, so that a study remains bounded when several instruments share a spacecraft.
 22. As an existing user, I want the current single-geometry tools and ground-track maps to keep working, so that the new workflow does not break established studies.
-23. As a maintainer, I want shared configurations reviewed through ordinary pull requests, so that contributors can maintain them without installing agent skills.
+23. As a maintainer, I want shared configurations managed through ordinary pull requests, so that contributors can review changes alongside the code.
 24. As a researcher, I want to know how long settings and evidence remain available, so that I can retrieve them before temporary results expire.
 
 ## Implementation decisions
@@ -156,7 +156,6 @@ Required acceptance cases:
 - Durable study storage, historical orbit reconstruction, acquisition catalog ingestion, tasking schedules, clouds, terrain occlusion, or scientific retrieval/quality validation.
 - A new coverage explorer, timeline, Cesium interface, or other browser UI.
 - Treating access opportunities from different measurement types as interchangeable scientific observations.
-- Repository skill setup, agent-specific tracker configuration, or new triage labels.
 
 ## Further notes
 
@@ -166,4 +165,4 @@ This specification applies to the repository state at commit `8b734f47eb3ebf8888
 
 The older source-research notes remain useful for discovery but predate the merged parser fixes and the published TAT-C 3.6.0 evidence. This specification requires new integration checks; no dependency installation, numerical test, tool eval, or mission-validation run has occurred as part of drafting it.
 
-Split the work into small, independently verifiable implementation issues and work them sequentially. Each issue should link this specification and declare any blocking issue. Contributors use ordinary GitHub issues, tests, and pull requests; using agent skills is optional.
+Split the work into small, independently verifiable implementation issues and work them sequentially. Each issue should link this specification and declare any blocking issue. Contributors use ordinary GitHub issues, tests, and pull requests.
