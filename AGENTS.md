@@ -19,6 +19,7 @@ Read `README.md` before changing the stack or its deployment setup.
 
 This server is a model-facing interface to TAT-C, not a reimplementation of it.
 
+- Keep the MCP server standalone and independent of clients and model providers: standard MCP access must work directly, even alongside custom UI enhancements, without LibreChat, MongoDB, the ChatGPT bridge, or LLM provider credentials. UI and provider integrations depend on the server, never the reverse; keep TAT-C validation, scientific calculation, and standard tool contracts in the server, and client-specific presentation/orchestration and provider authentication outside it. Authentication on the deployed MCP server is allowed.
 - Before writing orbit, access, coverage, revisit, swath, illumination, or grid math, check the installed `tatc` package (`tatc.analysis`, `tatc.generation`, `tatc.utils`, `tatc.schemas`) and call it when it covers the need.
 - Do not add fallback formulas for when TAT-C is missing. It is a hard dependency.
 - Our code may stage inputs, validate them, store results, and reshape TAT-C output into what the tools return. When it must compute something TAT-C lacks, such as per-UTC-day area rows, say so in a docstring.
@@ -36,7 +37,7 @@ This server is a model-facing interface to TAT-C, not a reimplementation of it.
 - Report checks that you could not run and the reason.
 - Preserve UTC timestamps, latitude and longitude in degrees, altitude in meters, and GeoJSON coordinates in `[longitude, latitude]` order.
 - Keep credentials in private local environment files. Never commit API keys, OIDC secrets, or generated credentials.
-- When adding an environment setting, update the matching `.env.example` with a placeholder and safe setup instructions.
+- When changing behavior, interfaces or tools, configuration, setup, deployment, or verification, review and update the affected README and docs in the same change. Include the matching `.env.example` placeholder and safe setup instructions for a new environment setting. Avoid duplicate or stale guidance, and report when no documentation update is needed.
 
 ## Merging
 
