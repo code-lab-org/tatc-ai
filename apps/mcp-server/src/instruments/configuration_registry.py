@@ -22,12 +22,12 @@ from pydantic import (
     model_validator,
 )
 
-from .conical_config import ConicalConfiguration, SourceEvidence
-from .pointed_config import PointedConfiguration
+from src.instruments.conical_config import ConicalConfiguration, SourceEvidence
+from src.instruments.pointed_config import PointedConfiguration
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 REGISTRY_PATH = DATA_DIR / "instrument_configuration_registry.json"
-POINTED_REGISTRY_PATH = DATA_DIR / "pointed_instrument_configuration_registry.json"
+REGISTRY_SCHEMA_VERSION = "instrument-configuration-registry-v2"
 MAX_REFRESH_RECORDS = 256
 MAX_REFRESH_CANDIDATES = 32
 MAX_REFRESH_STATE_BYTES = 1_048_576
@@ -108,6 +108,7 @@ class SourceChangeCheck(_StrictModel):
 class RegistryEntry(_StrictModel):
     """A configuration file and its review/source-check records."""
 
+    instrument_type: Literal["conical", "pointed"]
     configuration_path: str = Field(min_length=1)
     registry_status: Literal["reviewed_shared"]
     source_change_checks: List[SourceChangeCheck] = Field(min_length=1)
@@ -195,15 +196,13 @@ def _serialized_refresh_state_bytes(
     return len(_canonical_payload_bytes({"checks": checks, "candidates": candidates}))
 
 
-def _load_registry_entries(
-    registry_path: Path, schema_version: str, configuration_type: Any
-) -> List[Tuple[Any, Dict[str, Any]]]:
-    """Validate manifest paths, identities, and source checks for either model."""
+def _load_registry_entries() -> List[Tuple[Any, Dict[str, Any]]]:
+    """Validate the unified manifest, dispatching by each entry's instrument type."""
     try:
-        manifest = json.loads(registry_path.read_text(encoding="utf-8"))
+        manifest = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read the instrument configuration registry: {exc}") from exc
-    if manifest.get("schema_version") != schema_version:
+    if manifest.get("schema_version") != REGISTRY_SCHEMA_VERSION:
         raise ValueError("Unsupported instrument configuration registry schema_version")
 
     entries: List[Tuple[Any, Dict[str, Any]]] = []
@@ -213,14 +212,36 @@ def _load_registry_entries(
             entry = RegistryEntry.model_validate(raw_entry)
         except ValidationError as exc:
             raise ValueError(f"Invalid registry entry: {exc}") from exc
+        configuration_type, schema_prefix = {
+            "conical": (ConicalConfiguration, "conical-configuration-"),
+            "pointed": (PointedConfiguration, "pointed-configuration-"),
+        }[entry.instrument_type]
         config_path = (DATA_DIR / entry.configuration_path).resolve()
         if not config_path.is_relative_to(DATA_DIR.resolve()):
             raise ValueError("Registry configuration_path must remain inside the data directory")
         try:
-            configuration = configuration_type.model_validate_json(
-                config_path.read_text(encoding="utf-8")
+            raw_configuration = json.loads(config_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(
+                f"Invalid configuration in {entry.configuration_path}: {exc}"
+            ) from exc
+        if not isinstance(raw_configuration, dict):
+            raise ValueError(
+                f"Invalid configuration in {entry.configuration_path}: "
+                "expected a JSON object"
             )
-        except (OSError, ValidationError) as exc:
+        schema_version = raw_configuration.get("schema_version")
+        if not isinstance(schema_version, str) or not schema_version.startswith(
+            schema_prefix
+        ):
+            raise ValueError(
+                f"Registry entry {entry.configuration_path!r} has instrument_type "
+                f"{entry.instrument_type!r} but configuration schema_version "
+                f"{schema_version!r}"
+            )
+        try:
+            configuration = configuration_type.model_validate(raw_configuration)
+        except ValidationError as exc:
             raise ValueError(
                 f"Invalid configuration in {entry.configuration_path}: {exc}"
             ) from exc
@@ -263,28 +284,37 @@ def _load_registry_entries(
     return entries
 
 
-def _load_entries() -> List[Tuple[ConicalConfiguration, Dict[str, Any]]]:
-    return _load_registry_entries(
-        REGISTRY_PATH, "instrument-configuration-registry-v1", ConicalConfiguration
-    )
+def _load_entries(
+    entries: Optional[List[Tuple[Any, Dict[str, Any]]]] = None,
+) -> List[Tuple[ConicalConfiguration, Dict[str, Any]]]:
+    source = _load_registry_entries() if entries is None else entries
+    return [
+        (configuration, metadata)
+        for configuration, metadata in source
+        if isinstance(configuration, ConicalConfiguration)
+    ]
 
 
-def _load_pointed_entries() -> List[Tuple[PointedConfiguration, Dict[str, Any]]]:
+def _load_pointed_entries(
+    entries: Optional[List[Tuple[Any, Dict[str, Any]]]] = None,
+) -> List[Tuple[PointedConfiguration, Dict[str, Any]]]:
     """Load pointed entries with the same source-state metadata as conical entries."""
-    entries = _load_registry_entries(
-        POINTED_REGISTRY_PATH,
-        "pointed-instrument-configuration-registry-v1",
-        PointedConfiguration,
-    )
-    for _configuration, metadata in entries:
+    source = _load_registry_entries() if entries is None else entries
+    pointed = [
+        (configuration, metadata)
+        for configuration, metadata in source
+        if isinstance(configuration, PointedConfiguration)
+    ]
+    for _configuration, metadata in pointed:
         metadata.update(_current_source_state(metadata["source_change_checks"]))
         metadata["base_revision"] = None
-    return entries
+    return pointed
 
 
 def _all_entries_with_refreshes() -> List[Tuple[Any, Dict[str, Any]]]:
     """Return conical refresh candidates plus reviewed pointed base revisions."""
-    return [*_entries_with_refreshes(), *_load_pointed_entries()]
+    entries = _load_registry_entries()
+    return [*_entries_with_refreshes(entries), *_load_pointed_entries(entries)]
 
 
 def _current_source_state(checks: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -322,8 +352,10 @@ def _current_source_state(checks: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def _entries_with_refreshes() -> List[Tuple[ConicalConfiguration, Dict[str, Any]]]:
-    entries = _load_entries()
+def _entries_with_refreshes(
+    entries: Optional[List[Tuple[Any, Dict[str, Any]]]] = None,
+) -> List[Tuple[ConicalConfiguration, Dict[str, Any]]]:
+    entries = _load_entries(entries)
     state = _current_refresh_state()
     with state.lock:
         checks_by_key = {
@@ -805,7 +837,7 @@ def record_instrument_configuration_refresh(
             )
             static_keys = {
                 (configuration.configuration_id, configuration.revision)
-                for configuration, _ in _load_entries()
+                for configuration, _ in _load_registry_entries()
             }
             if candidate_key in static_keys or (existing_candidate and not duplicate_record):
                 raise ValueError(

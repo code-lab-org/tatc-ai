@@ -1,7 +1,7 @@
 """Report which reviewed configurations cite each source-library document.
 
 A configuration cites an excerpt through ``source_claims``. This check reads
-the reviewed registry manifests and any explicitly named study-specific
+the reviewed registry manifest and any explicitly named study-specific
 configuration files, validates each record with the same claim-form resolver
 the server uses, and reports the configurations and evidence IDs that depend
 on each document revision. A dangling claim fails the check; an uncited
@@ -32,10 +32,8 @@ from src.instruments.source_library import (  # noqa: E402
 SERVER_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = SERVER_DIR / "data"
 DEFAULT_SOURCES_DIR = DEFAULT_DATA_DIR / "sources"
-REGISTRY_FILES = (
-    "instrument_configuration_registry.json",
-    "pointed_instrument_configuration_registry.json",
-)
+REGISTRY_FILE = "instrument_configuration_registry.json"
+REGISTRY_SCHEMA_VERSION = "instrument-configuration-registry-v2"
 
 
 class SourceCitationError(ValueError):
@@ -44,38 +42,32 @@ class SourceCitationError(ValueError):
 
 def _registry_configuration_paths(
     data_dir: Path, *, allow_absent: bool = False
-) -> tuple[List[Path], int]:
-    """Return configuration files named by both registry manifests.
+) -> List[Path]:
+    """Return configuration files named by the unified registry manifest.
 
-    Both manifests are required whenever either one is present. A tree with
-    neither manifest is allowed only when the caller supplies explicit
+    The manifest is required unless the caller supplies explicit
     study-specific configuration paths.
     """
-    paths: List[Path] = []
-    present: List[str] = []
-    missing: List[str] = []
-    for name in REGISTRY_FILES:
-        if (data_dir / name).exists():
-            present.append(name)
-        else:
-            missing.append(name)
-    if missing:
-        if allow_absent and not present:
-            return paths, 0
-        if not present:
-            raise SourceCitationError(
-                f"No registry manifest found under {data_dir}; pass --data-dir or "
-                "name study-specific files with --configuration"
-            )
+    manifest_path = data_dir / REGISTRY_FILE
+    if not manifest_path.exists():
+        if allow_absent:
+            return []
         raise SourceCitationError(
-            f"Missing registry manifest {missing[0]!r} under {data_dir}; the "
-            "citation check reads both registry manifests"
+            f"No registry manifest found under {data_dir}; pass --data-dir or "
+            "name study-specific files with --configuration"
         )
-    for name in present:
-        manifest = json.loads((data_dir / name).read_text(encoding="utf-8"))
-        for entry in manifest.get("entries", []):
-            paths.append(data_dir / entry["configuration_path"])
-    return paths, len(present)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != REGISTRY_SCHEMA_VERSION:
+        raise SourceCitationError(
+            "Unsupported registry schema_version "
+            f"{manifest.get('schema_version')!r}; expected "
+            f"{REGISTRY_SCHEMA_VERSION!r}. Migrate the manifest before checking citations."
+        )
+    paths = [
+        data_dir / entry["configuration_path"]
+        for entry in manifest.get("entries", [])
+    ]
+    return paths
 
 
 def _supported_version(
@@ -123,7 +115,7 @@ def check_source_citations(
     """
     data_root = Path(data_dir)
     source_root = Path(sources_dir)
-    paths, _ = _registry_configuration_paths(
+    paths = _registry_configuration_paths(
         data_root, allow_absent=bool(configuration_paths)
     )
     paths.extend(Path(path) for path in configuration_paths)

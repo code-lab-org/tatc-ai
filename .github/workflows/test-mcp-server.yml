@@ -52,7 +52,7 @@ jobs:
             'apps/mcp-server/src/visualization' 'apps/mcp-server/src/coverage/coverage_analysis.py' \
             'apps/mcp-server/src/coverage/coverage_core.py' \
             'apps/mcp-server/src/coverage/tatc_integration.py' 'apps/mcp-server/src/studies/accounting.py' \
-            'apps/mcp-server/src/instruments/applicability.py' \
+            'apps/mcp-server/src/instruments/applicability.py' 'apps/mcp-server/src/instruments/common_config.py' \
             'apps/mcp-server/src/instruments/conical_config.py' 'apps/mcp-server/src/instruments/pointed_config.py' \
             'apps/mcp-server/src/instruments/source_library.py' \
             'apps/mcp-server/src/utils/validation.py' \
