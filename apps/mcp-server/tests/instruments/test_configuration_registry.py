@@ -1,14 +1,18 @@
-"""Instrument configuration registry lookup and refresh behavior."""
+"""The unified instrument registry loads and resolves both configuration families."""
 
+import json
 import copy
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
+from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
 from src.instruments import configuration_registry, source_library
-from tests.helpers.conical_fixtures import load_shared_config
+from src.instruments.conical_config import ConicalConfiguration
+from src.instruments.pointed_config import PointedConfiguration
 from tests.helpers.mcp import call_json_tool as _call
 from tests.helpers.registry_refresh import (
     applicability_refresh_configuration,
@@ -18,6 +22,179 @@ from tests.helpers.registry_refresh import (
     record_refresh,
     resolve_evidence,
 )
+from tests.helpers.conical_fixtures import load_shared_config
+
+DATA = Path(__file__).resolve().parents[2] / "data"
+CONFIGURATIONS = DATA / "configurations"
+MANIFEST = DATA / "instrument_configuration_registry.json"
+AMSR2 = CONFIGURATIONS / "amsr2-gcom-w1-conical-product-sector-2026-10-27.1.json"
+SENTINEL = CONFIGURATIONS / "sentinel-1c-c-sar-iw-fixed-view-2026-10-30.1.json"
+CONICAL_ID = "amsr2-gcom-w1-conical-product-sector"
+CONICAL_REVISION = "2026-10-27.1"
+POINTED_ID = "sentinel-1c-c-sar-iw-fixed-view"
+POINTED_REVISION = "2026-10-30.1"
+
+
+def _entries() -> list[dict]:
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))["entries"]
+
+
+def _write_manifest(tmp_path: Path, entries: list[dict]) -> Path:
+    path = tmp_path / "instrument_configuration_registry.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": "instrument-configuration-registry-v2",
+                "entries": entries,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _use_manifest(monkeypatch, manifest: Path, data_dir: Path = DATA) -> None:
+    monkeypatch.setattr(configuration_registry, "REGISTRY_PATH", manifest)
+    monkeypatch.setattr(configuration_registry, "DATA_DIR", data_dir)
+    configuration_registry.clear_refresh_state()
+
+
+def test_unified_registry_loads_both_types_in_registry_order():
+    entries = configuration_registry._load_registry_entries()
+
+    assert [type(configuration) for configuration, _ in entries] == [
+        ConicalConfiguration,
+        PointedConfiguration,
+    ]
+
+
+def test_lookup_returns_the_existing_conical_entry():
+    result = configuration_registry.lookup_instrument_configurations(
+        instrument="AMSR2", spacecraft="GCOM-W1"
+    )
+
+    assert result["candidate_count"] == 1
+    candidate = result["candidates"][0]
+    assert candidate["configuration_id"] == CONICAL_ID
+    assert candidate["revision"] == CONICAL_REVISION
+    assert "reference_cases" not in candidate
+    assert "instrument_type" not in candidate
+    assert candidate["registry_status"] == "reviewed_shared"
+
+
+def test_lookup_returns_the_existing_pointed_entry():
+    result = configuration_registry.lookup_instrument_configurations(
+        instrument="C-SAR", spacecraft="Sentinel-1C", operating_mode="IW"
+    )
+
+    assert result["candidate_count"] == 1
+    candidate = result["candidates"][0]
+    assert candidate["configuration_id"] == POINTED_ID
+    assert candidate["revision"] == POINTED_REVISION
+    assert candidate["reference_cases"]
+    assert "instrument_type" not in candidate
+    assert candidate["registry_status"] == "reviewed_shared"
+
+
+@pytest.mark.parametrize(
+    ("configuration_id", "revision", "model"),
+    [
+        (CONICAL_ID, CONICAL_REVISION, ConicalConfiguration),
+        (POINTED_ID, POINTED_REVISION, PointedConfiguration),
+    ],
+)
+def test_resolve_returns_each_exact_existing_revision(configuration_id, revision, model):
+    configuration, selection = configuration_registry.resolve_instrument_configuration(
+        configuration_id, revision
+    )
+
+    assert isinstance(configuration, model)
+    assert selection["selection"] == "explicit_exact_revision"
+    assert selection["source"] == "reviewed_shared"
+    assert "instrument_type" not in selection
+    assert selection["base_revision"] is None
+    assert selection["source_change_checks"]
+
+
+def test_registry_rejects_cross_type_duplicate_identity(tmp_path, monkeypatch):
+    configurations = tmp_path / "configurations"
+    configurations.mkdir()
+    conical = json.loads(AMSR2.read_text(encoding="utf-8"))
+    pointed = json.loads(SENTINEL.read_text(encoding="utf-8"))
+    for raw, name in ((conical, "conical.json"), (pointed, "pointed.json")):
+        raw["configuration_id"] = "duplicate-identity"
+        raw["revision"] = "duplicate-1"
+        (configurations / name).write_text(json.dumps(raw), encoding="utf-8")
+
+    entries = _entries()
+    entries[0]["configuration_path"] = "configurations/conical.json"
+    entries[1]["configuration_path"] = "configurations/pointed.json"
+    _use_manifest(monkeypatch, _write_manifest(tmp_path, entries), tmp_path)
+
+    with pytest.raises(ValueError, match="unique.*duplicate"):
+        configuration_registry._load_registry_entries()
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda entry: entry.pop("instrument_type"),
+        lambda entry: entry.update(instrument_type="scanning"),
+    ],
+)
+def test_registry_rejects_missing_or_unsupported_type(
+    tmp_path, monkeypatch, mutate
+):
+    entries = _entries()
+    mutate(entries[0])
+    _use_manifest(monkeypatch, _write_manifest(tmp_path, entries))
+
+    with pytest.raises(ValueError, match="Invalid registry entry"):
+        configuration_registry._load_registry_entries()
+
+
+@pytest.mark.parametrize(
+    ("index", "wrong_type"),
+    [(0, "pointed"), (1, "conical")],
+)
+def test_registry_rejects_type_configuration_mismatch(
+    tmp_path, monkeypatch, index, wrong_type
+):
+    entries = _entries()
+    entries[index]["instrument_type"] = wrong_type
+    _use_manifest(monkeypatch, _write_manifest(tmp_path, entries))
+
+    with pytest.raises(ValueError, match="instrument_type.*schema_version"):
+        configuration_registry._load_registry_entries()
+
+
+def test_registry_rejects_the_old_schema_version(tmp_path, monkeypatch):
+    manifest = _write_manifest(tmp_path, _entries())
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            "instrument-configuration-registry-v2",
+            "instrument-configuration-registry-v1",
+        ),
+        encoding="utf-8",
+    )
+    _use_manifest(monkeypatch, manifest)
+
+    with pytest.raises(ValueError, match="Unsupported .*schema_version"):
+        configuration_registry._load_registry_entries()
+
+
+def test_refresh_still_accepts_only_conical_base_entries():
+    with pytest.raises(ValueError, match="No registry revision"):
+        configuration_registry.record_instrument_configuration_refresh(
+            POINTED_ID,
+            POINTED_REVISION,
+            "unchanged",
+            datetime(2026, 10, 31, tzinfo=timezone.utc),
+            "s1c-iw-evidence-2026-10-30",
+            "assistant",
+            "Pointed refresh remains unsupported.",
+            evidence_ids=["tatc-s1c-iw-validation"],
+        )
 
 
 @pytest.fixture(scope="module")

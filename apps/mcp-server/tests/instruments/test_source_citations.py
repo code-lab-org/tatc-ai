@@ -67,6 +67,11 @@ def _write_tree(tmp_path, documents, configurations):
         )
         entries.append(
             {
+                "instrument_type": (
+                    "pointed"
+                    if configuration.get("schema_version", "").startswith("pointed-")
+                    else "conical"
+                ),
                 "configuration_path": f"configurations/{name}",
                 "registry_status": "reviewed_shared",
                 "source_change_checks": [],
@@ -75,17 +80,8 @@ def _write_tree(tmp_path, documents, configurations):
     (data / "instrument_configuration_registry.json").write_text(
         json.dumps(
             {
-                "schema_version": "instrument-configuration-registry-v1",
+                "schema_version": "instrument-configuration-registry-v2",
                 "entries": entries,
-            }
-        ),
-        encoding="utf-8",
-    )
-    (data / "pointed_instrument_configuration_registry.json").write_text(
-        json.dumps(
-            {
-                "schema_version": "pointed-instrument-configuration-registry-v1",
-                "entries": [],
             }
         ),
         encoding="utf-8",
@@ -100,7 +96,13 @@ def test_reviewed_registry_lists_every_document_with_citations():
         (row["document_id"], row["revision"]): row
         for row in report["documents"]
     }
-    assert len(documents) == 9
+    expected_documents = {
+        (doc["document_id"], doc["revision"])
+        for path in sorted((DATA / "sources").glob("*.json"))
+        for doc in [json.loads(path.read_text(encoding="utf-8"))]
+    }
+    assert expected_documents
+    assert set(documents) == expected_documents
     assert report["uncited_documents"] == []
     validation = documents[("tatc-amsr2-validation", "3.6.0")]
     assert validation["citations"] == [
@@ -116,6 +118,14 @@ def test_reviewed_registry_lists_every_document_with_citations():
                 "tatc-amsr2-orbit-residual",
                 "tatc-amsr2-channel-geometry",
             ],
+        }
+    ]
+    pointed = documents[("tatc-s1c-iw-validation", "3.6.0")]
+    assert pointed["citations"] == [
+        {
+            "configuration_id": "sentinel-1c-c-sar-iw-fixed-view",
+            "revision": "2026-10-30.1",
+            "evidence_ids": ["tatc-s1c-iw-validation"],
         }
     ]
 
@@ -200,14 +210,12 @@ def test_missing_data_dir_fails(tmp_path):
         checker.check_source_citations(tmp_path / "missing", sources)
 
 
-def test_one_missing_registry_manifest_fails(tmp_path):
+def test_missing_registry_manifest_fails(tmp_path):
     data, sources = _write_tree(tmp_path, [_document("doc-1")], [_configuration()])
-    (data / "pointed_instrument_configuration_registry.json").unlink()
+    (data / "instrument_configuration_registry.json").unlink()
 
-    with pytest.raises(checker.SourceCitationError) as error:
+    with pytest.raises(checker.SourceCitationError, match="No registry manifest"):
         checker.check_source_citations(data, sources)
-
-    assert "pointed_instrument_configuration_registry.json" in str(error.value)
 
 
 def test_study_specific_configuration_is_checked(tmp_path):
@@ -258,3 +266,17 @@ def test_cli_exit_status_is_nonzero_for_a_dangling_claim(tmp_path, capsys):
     output = capsys.readouterr()
     assert "FAILED:" in output.err
     assert "missing@rev-1#ex-01" in output.err
+
+def test_registry_manifest_requires_v2_schema(tmp_path):
+    data, sources = _write_tree(tmp_path, [_document("doc-1")], [_configuration()])
+    manifest = data / "instrument_configuration_registry.json"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            "instrument-configuration-registry-v2",
+            "instrument-configuration-registry-v1",
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(checker.SourceCitationError, match="Unsupported registry schema_version"):
+        checker.check_source_citations(data, sources)

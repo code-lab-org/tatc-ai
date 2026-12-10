@@ -117,7 +117,7 @@ def test_lookup_exposes_mode_ambiguity_and_prepare_requires_exact_revision(monke
         configurations.append(
             (configuration, {"registry_status": "reviewed_shared", "source_change_checks": []})
         )
-    monkeypatch.setattr(configuration_registry, "_load_entries", lambda: configurations)
+    monkeypatch.setattr(configuration_registry, "_load_registry_entries", lambda: configurations)
 
     error, text, ambiguous = _call(
         "lookup_instrument_configurations", {"instrument": "AMSR2"}

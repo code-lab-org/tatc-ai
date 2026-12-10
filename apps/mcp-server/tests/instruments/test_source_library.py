@@ -565,15 +565,6 @@ def _registry_tree(root, configuration, manifest):
     (root / "instrument_configuration_registry.json").write_text(
         json.dumps(manifest), encoding="utf-8"
     )
-    (root / "pointed_instrument_configuration_registry.json").write_text(
-        json.dumps(
-            {
-                "schema_version": "pointed-instrument-configuration-registry-v1",
-                "entries": [],
-            }
-        ),
-        encoding="utf-8",
-    )
 
 
 def _lookup(monkeypatch, data_dir, sources, configuration_id):
@@ -583,11 +574,6 @@ def _lookup(monkeypatch, data_dir, sources, configuration_id):
         configuration_registry,
         "REGISTRY_PATH",
         data_dir / "instrument_configuration_registry.json",
-    )
-    monkeypatch.setattr(
-        configuration_registry,
-        "POINTED_REGISTRY_PATH",
-        data_dir / "pointed_instrument_configuration_registry.json",
     )
     configuration_registry.clear_refresh_state()
     error, text, payload = _call(

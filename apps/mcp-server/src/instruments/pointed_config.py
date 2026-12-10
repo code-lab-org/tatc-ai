@@ -13,7 +13,7 @@ from pydantic.json_schema import (
 )
 from pydantic_core import CoreSchema
 
-from .conical_config import (
+from src.instruments.common_config import (
     Angle,
     ApplicabilityInterval,
     Approximation,
@@ -27,7 +27,7 @@ from .conical_config import (
     _utc,
     iso_utc,
 )
-from .source_library import (
+from src.instruments.source_library import (
     RESOLVED_CONFIGURATION_CONTEXT,
     SourceClaim,
     require_claim_schema,
