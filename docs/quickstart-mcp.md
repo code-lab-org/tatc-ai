@@ -36,10 +36,12 @@ async def main():
 asyncio.run(main())
 ```
 
-Run it with the server environment:
+Create the Python 3.13 server environment, then run the client:
 
 ```sh
-apps/mcp-server/.venv312/bin/python your_client.py
+python3.13 -m venv apps/mcp-server/.venv
+apps/mcp-server/.venv/bin/python -m pip install -r apps/mcp-server/requirements.txt
+apps/mcp-server/.venv/bin/python your_client.py
 ```
 
 ## Run a mixed study
@@ -100,8 +102,8 @@ The link is valid for 15 minutes and works only for that result. Anyone with the
 The repository includes a complete client script:
 
 ```sh
-apps/mcp-server/.venv312/bin/python examples/mixed_study.py \
+apps/mcp-server/.venv/bin/python examples/mixed_study.py \
   --base-url http://localhost:8000/mcp
 ```
 
-It stages both sensors, prepares and accepts a one-hour study, fetches a small result page, and prints the export link. It uses an explicit applicability assumption because the reviewed configurations have fixed source intervals. Read the printed warnings. The example is a software demonstration, not a mission claim. It needs a reachable CelesTrak service for the current orbit elements. A rate-limit or read timeout stops before any calculation.
+It stages both sensors, prepares a one-hour study, prints the proposal warnings before accepting it, fetches a small result page, and prints the export link with its expiry time. It uses an explicit applicability assumption because the reviewed configurations have fixed source intervals. Read the printed warnings. The example is a software demonstration, not a mission claim. It needs a reachable CelesTrak service for the current orbit elements. A rate-limit or read timeout stops before any calculation.

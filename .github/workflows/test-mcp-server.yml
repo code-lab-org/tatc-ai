@@ -27,8 +27,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          server_changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'apps/mcp-server' 'apps/librechat/librechat.yaml' 'apps/librechat/librechat.deploy.yaml.template' '.github/workflows/test-mcp-server.yml' ':(exclude)*.md')"
+          server_changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'apps/mcp-server' 'apps/librechat/librechat.yaml' 'apps/librechat/librechat.deploy.yaml.template' '.github/workflows/test-mcp-server.yml' ':(exclude)*.md' ':(exclude)apps/mcp-server/tests/ui')"
           guardrail_changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- '*.md' 'docs' '.github/workflows' 'apps/mcp-server/eval' 'scripts/merge-pr.sh' 'apps/mcp-server/tests/test_docs_consistency.py' 'apps/mcp-server/tests/test_workflows.py' 'apps/mcp-server/tests/test_merge_pr.py')"
+          ui_changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'apps/librechat/assets/tatc-workspace.js' 'apps/mcp-server/tests/ui' 'apps/mcp-server/tests/polar_fixtures.py' 'apps/mcp-server/src/coverage_view.*' 'apps/mcp-server/src/coverage_launch.*' 'apps/mcp-server/src/coverage-scenario.json' 'apps/mcp-server/src/research_view.js' 'apps/mcp-server/src/scene_data.js' 'apps/mcp-server/src/cesium_geometry.py' 'apps/mcp-server/src/ground_track_view.py' 'apps/mcp-server/src/research_data.py' 'apps/mcp-server/src/coverage_analysis.py' 'apps/mcp-server/src/coverage_core.py' 'apps/mcp-server/src/tatc_integration.py' 'apps/mcp-server/src/conical_accounting.py' 'apps/mcp-server/src/applicability.py' 'apps/mcp-server/src/conical_config.py' 'apps/mcp-server/src/pointed_config.py' 'apps/mcp-server/src/source_library.py' 'apps/mcp-server/src/validation.py' 'apps/mcp-server/src/server.py' 'apps/mcp-server/viewer-assets' 'apps/mcp-server/requirements.txt' '.github/workflows/test-mcp-server.yml')"
           if [ -n "$server_changed" ]; then
             echo "run_tests=true" >> "$GITHUB_OUTPUT"
           else
@@ -39,17 +40,28 @@ jobs:
           else
             echo "run_guardrails=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "$ui_changed" ]; then
+            echo "run_ui=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_ui=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Set up Python 3.12
-        if: steps.scope.outputs.run_tests == 'true' || steps.scope.outputs.run_guardrails == 'true'
+      - name: Set up Python 3.13
+        if: steps.scope.outputs.run_tests == 'true' || steps.scope.outputs.run_guardrails == 'true' || steps.scope.outputs.run_ui == 'true'
         uses: actions/setup-python@v7.0.0
         with:
-          python-version: '3.12'
+          python-version: '3.13'
           cache: pip
           cache-dependency-path: apps/mcp-server/requirements.txt
 
+      - name: Set up Node
+        if: steps.scope.outputs.run_ui == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Install server requirements and pytest
-        if: steps.scope.outputs.run_tests == 'true'
+        if: steps.scope.outputs.run_tests == 'true' || steps.scope.outputs.run_ui == 'true'
         run: python -m pip install -r apps/mcp-server/requirements.txt pytest
 
       - name: Install guardrail test dependencies
@@ -62,10 +74,6 @@ jobs:
           python -m pip install ruff
           ruff check --select E9,F63,F7,F82,F401 apps/mcp-server
 
-      - name: Preload Cartopy coastline
-        if: steps.scope.outputs.run_tests == 'true'
-        run: python -c 'import cartopy.io.shapereader as s; s.natural_earth(resolution="110m", category="physical", name="coastline")'
-
       - name: Run MCP server tests
         if: steps.scope.outputs.run_tests == 'true'
         run: python -m pytest apps/mcp-server/tests
@@ -73,3 +81,19 @@ jobs:
       - name: Run guardrail tests
         if: steps.scope.outputs.run_guardrails == 'true'
         run: python -m pytest apps/mcp-server/tests/test_docs_consistency.py apps/mcp-server/tests/test_workflows.py apps/mcp-server/tests/test_merge_pr.py
+
+      - name: Check viewer package versions
+        if: steps.scope.outputs.run_ui == 'true' && steps.scope.outputs.run_tests != 'true'
+        run: python -m pytest apps/mcp-server/tests/test_cesium_version.py
+
+      - name: Install viewer test dependencies
+        if: steps.scope.outputs.run_ui == 'true'
+        working-directory: apps/mcp-server/tests/ui
+        run: npm ci --ignore-scripts
+
+      - name: Run viewer tests
+        if: steps.scope.outputs.run_ui == 'true'
+        working-directory: apps/mcp-server/tests/ui
+        env:
+          TATC_PYTHON: python
+        run: npm test

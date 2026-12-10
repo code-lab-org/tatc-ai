@@ -139,12 +139,24 @@ Every pull request reports two checks:
   model-facing snapshot changes; fork PRs skip it and a maintainer runs it
   before merge.
 
+Run the offline Python suite from the repository root with Python 3.13 and the
+MCP server requirements:
+
+```bash
+python3.13 -m venv apps/mcp-server/.venv
+apps/mcp-server/.venv/bin/python -m pip install -r apps/mcp-server/requirements.txt pytest pyyaml
+apps/mcp-server/.venv/bin/python -m pytest apps/mcp-server/tests
+```
+
+The [coverage explorer guide](docs/coverage-explorer.md#local-verification) has
+the viewer test command.
+
 The full 25-case eval is a manual command, not a PR check; it becomes the
-release gate when releases exist. Use Python 3.12:
+release gate when releases exist:
 
 ```bash
 cd apps/mcp-server
-timeout -k 10 900 .venv312/bin/python -m eval.run_eval --label mychange
+timeout -k 10 900 .venv/bin/python -m eval.run_eval --label mychange
 ```
 
 Model-facing changes must regenerate `eval/fixtures/model_surface.json`; see
