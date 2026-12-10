@@ -1,5 +1,7 @@
 """Typed conical configuration: source evidence, conflicts, and rejection."""
 
+import platform
+
 import pytest
 from pydantic import ValidationError
 
@@ -74,7 +76,7 @@ def test_snapshot_round_trips_through_configuration():
     assert snapshot["tatc_mapping"]["tatc_version"] == "3.6.0"
     assert snapshot["tatc_mapping"]["field_of_regard_deg"] == pytest.approx(98.128)
     assert snapshot["tatc_mapping"]["modeled_swath_width_km_at_omm_mean_altitude"] > 1500
-    assert snapshot["software"]["python"].startswith("3.12")
+    assert snapshot["software"]["python"] == platform.python_version()
 
 
 def test_missing_geometry_evidence_is_rejected():

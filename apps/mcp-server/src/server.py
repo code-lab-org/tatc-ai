@@ -714,11 +714,16 @@ def visualize(
     for text and numbers. Use conversation context; clarify only missing facts
     that affect the result. A place and date alone are not a coverage study: ask
     which satellites and sensors to use. Never invent measurements or sensor assumptions.
-    Not supported for point-coverage views: dissolved swath rendering, footprints of
-    basic field-of-regard instruments, solar-illumination masks, observation
-    scheduling/tasking, ground-station downlink/latency, cost models or
-    design-space optimization. Regional coverage uses the begin, region and finish
-    coverage workflow instead. Never invent TLEs, orbits or field of regard to approximate them.
+    Point-coverage map views draw sampled footprints and optional sampled footprint
+    trails for supplied basic, pointed, and conical instruments (not continuous
+    coverage; validity is checked at the footprint center).
+    Not supported for point-coverage views: dissolved swath rendering (use
+    ground_track_map or view='ground_track' with an explicit instrument for
+    dissolved sampled footprint areas), solar-illumination masks, observation
+    scheduling/tasking, ground-station downlink/latency, cost models, or
+    design-space optimization. Regional coverage uses the begin, region, and
+    finish coverage workflow instead. Never invent TLEs, orbits, or field of regard
+    to approximate them.
 
     presentation selects the initial view: overview for comparisons/charts,
     timeline for observation and gap timing, table for exact values, map2d for
@@ -1026,11 +1031,16 @@ def analyze_coverage(scenario: json_string_or(CoverageRequest)) -> Dict[str, Any
 
     If the user has not supplied or agreed to satellites and sensor assumptions,
     ask for them before calling. Never invent TLEs or instrument field of regard.
-    Not supported for point-coverage views: dissolved swath rendering, footprints of
-    basic field-of-regard instruments, solar-illumination masks, observation
-    scheduling/tasking, ground-station downlink/latency, cost models or
-    design-space optimization. Regional coverage uses the begin, region and finish
-    coverage workflow instead. Never invent TLEs, orbits or field of regard to approximate them.
+    Point-coverage map views draw sampled footprints and optional sampled footprint
+    trails for supplied basic, pointed, and conical instruments (not continuous
+    coverage; validity is checked at the footprint center).
+    Not supported for point-coverage views: dissolved swath rendering (use
+    ground_track_map or visualize with view='ground_track' and an explicit
+    instrument for dissolved sampled footprint areas), solar-illumination masks,
+    observation scheduling/tasking, ground-station downlink/latency, cost models,
+    or design-space optimization. Regional coverage uses the begin, region, and
+    finish coverage workflow instead. Never invent TLEs, orbits, or field of regard
+    to approximate them.
 
     Accepts a scenario with satellites (native TATC Satellite JSON), named points,
     explicit start_time/end_time with UTC offsets, and optional display_step_seconds.
