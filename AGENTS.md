@@ -6,14 +6,14 @@ Read `README.md` before changing the stack or its deployment setup.
 
 - `apps/mcp-server/src/` contains package modules for clients, coverage, instruments, studies, results, visualization, and utils; `server.py` composes FastMCP and registers the `tools/` functions.
 - `apps/mcp-server/tests/` groups offline checks by source domain. `apps/librechat/tests/` covers rendered configuration, and `tests/` covers repository guardrails.
-- `apps/mcp-server/eval/run_eval.py` runs evals, `cases.py` builds cases and checks, `eval/model_client.py` handles provider protocols, `eval/reporting.py` writes results, `scoped_cases.py` maps tools to cases, `ci.py` gates scoped CI runs, and `fixtures/` stores the model-facing snapshot and source library.
+- `apps/mcp-server/eval/run_eval.py` runs evals, `eval/cases/` builds cases and checks, `eval/model_client.py` handles provider protocols, `eval/reporting.py` writes results, `scoped_cases.py` maps tools to cases, `ci.py` gates scoped CI runs, and `fixtures/` stores the model-facing snapshot and source library.
 - `config/providers.json` and `config/models.json` are the shared provider/model catalog for LibreChat and the eval.
 - `apps/librechat/librechat.yaml` is the shared LibreChat config, with marked blocks for development and deployment settings.
 - `apps/librechat/render-config.cjs` renders that shared file into `/app/librechat.yaml` at container start; both compose files run it.
 - Keep shared LibreChat UI settings in `librechat.yaml` and model entries in the catalog. The renderer inserts the model lists and environment-specific blocks. Preserve MCP URLs and authentication for each environment. The ChatGPT Plan endpoint and specs are development only.
 - `apps/chatgpt-bridge/` handles ChatGPT plan sign-in and translates requests. See `docs/providers.md`.
 - `docker-compose.dev.yml` and `docker-compose.deploy.yml` define the development and deployment stacks.
-- `config/` contains the provider/model catalog, Dex, and EC2 deployment scripts. `docs/` contains research notebooks.
+- `config/` contains the provider/model catalog, Dex, and EC2 deployment scripts. `docs/` contains project guides, references, historical design notes, and notebooks; see `docs/README.md`.
 - `apps/mcp-server/data/README.md` defines the configuration registry, source library, and claim form.
 
 ## TAT-C first
@@ -39,8 +39,8 @@ Run deterministic tests first. For local LLM evals, use the developer's explicit
 - The `scoped-eval` job runs the eval only when the model-facing snapshot changed. A fork pull request skips the eval and gets a green check, so a maintainer runs the scoped eval before merge. The full eval is a manual command (see `docs/evaluation.md`) until releases exist, when it becomes the release gate.
 - Report checks that you could not run and the reason.
 - Preserve UTC timestamps, latitude and longitude in degrees, altitude in meters, and GeoJSON coordinates in `[longitude, latitude]` order.
-- Keep credentials in private local environment files. Never commit API keys, OIDC secrets, or generated credentials.
-- When changing behavior, interfaces or tools, configuration, setup, deployment, or verification, review and update the affected README and docs in the same change. Include the matching `.env.example` placeholder and safe setup instructions for a new environment setting. Avoid duplicate or stale guidance, and report when no documentation update is needed.
+- Keep credentials in private local environment files. Never commit API keys, OIDC secrets, or generated credentials. For a new environment setting, add a placeholder to the matching `.env.example` and provide safe setup instructions.
+- When changing functionality, configuration, architecture, or commands, update the affected documentation in the same change. Document only implemented behavior.
 
 ## Merging
 

@@ -9,7 +9,7 @@ import pytest
 
 from eval import model_client
 from eval.model_client import ModelCallError, ModelClient
-from tests.eval.test_eval_harness import LocalHTTPServer
+from tests.helpers.eval_cases import LocalHTTPServer
 
 
 class _Handler(BaseHTTPRequestHandler):
