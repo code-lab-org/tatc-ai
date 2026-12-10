@@ -18,8 +18,8 @@ services:
 
   chatgpt-bridge:
     build:
-      context: .
-      dockerfile: apps/chatgpt-bridge/Dockerfile
+      context: apps/chatgpt-bridge
+      dockerfile: Dockerfile
     container_name: tatc-ai-chatgpt-bridge-dev
     # Loopback only: the sign-in callback and connection page stay on this computer.
     ports:
