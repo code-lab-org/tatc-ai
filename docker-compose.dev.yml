@@ -46,13 +46,13 @@ services:
       - TATC_VIEWER_ORIGIN=http://localhost:8000
       # People add their own keys in the chat settings.
       - OPENAI_API_KEY=user_provided
-      - OPENAI_MODELS=gpt-6-astra,gpt-6.1-sol,gpt-6-luna
       - ANTHROPIC_API_KEY=user_provided
-      - ANTHROPIC_MODELS=claude-opus-5-5,claude-sonnet-5-5
       - GOOGLE_KEY=user_provided
-      - GOOGLE_MODELS=gemini-3.6-flash,gemini-3.5-flash-lite
     volumes:
-      - ./apps/librechat/librechat.yaml:/app/librechat.yaml:ro
+      - ./apps/librechat/librechat.yaml:/app/librechat.yaml.template:ro
+      - ./apps/librechat/render-config.cjs:/app/render-config.cjs:ro
+      - ./config/providers.json:/app/config/providers.json:ro
+      - ./config/models.json:/app/config/models.json:ro
       - ./apps/librechat/assets/tatc-workspace.js:/app/client/dist/assets/tatc-workspace.js:ro
       - ./apps/librechat/assets/tatc-workspace.css:/app/client/dist/assets/tatc-workspace.css:ro
       - ./apps/librechat/assets/install-workspace.cjs:/app/install-workspace.cjs:ro
@@ -64,6 +64,9 @@ services:
       - /bin/sh
       - -c
       - |
+        model_env=$(node /app/render-config.cjs env) || exit 1
+        eval "$$model_env"
+        node /app/render-config.cjs dev > /app/librechat.yaml || exit 1
         sed -i \
           -e 's#href="assets/favicon-16x16.png"#href="assets/favicon-16x16.png?v=tatc-1"#' \
           -e 's#href="assets/favicon-32x32.png"#href="assets/favicon-32x32.png?v=tatc-1"#' \
