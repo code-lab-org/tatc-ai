@@ -8,7 +8,7 @@ There are three tiers:
 
 - **Test**. Run `python -m pytest apps/mcp-server/tests` for the offline MCP suite, including the snapshot check in `tests/eval/test_model_surface.py`. The `test` job always reports and selects the suites affected by the pull request.
 - **Scoped eval.** The CI gate maps each changed tool to its eval case through `eval/scoped_cases.py` and runs at most three cases with the recorded HTTP cache. The `scoped-eval` job reports on every pull request; it runs only when the snapshot changes and only for same-repository pull requests.
-- **Full eval**. Run all cases defined in `apps/mcp-server/eval/cases.py` on demand with the commands below. When releases start, the full eval becomes the release gate.
+- **Full eval**. Run all cases defined in `apps/mcp-server/eval/cases/` on demand with the commands below. When releases start, the full eval becomes the release gate.
 
 The `test` and `scoped-eval` jobs are the checks every merge must pass. Branch protection is not enabled; agents must run `gh pr checks` and refuse to merge a red pull request, as required by the merging rule in `AGENTS.md`.
 

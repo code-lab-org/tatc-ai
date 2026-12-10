@@ -26,8 +26,8 @@ coverage results, charts, timelines, CSV tables, and 2D/3D Cesium maps with
 editable inputs. See the
 [coverage explorer guide](docs/coverage-explorer.md); the
 [tool guide](docs/tools.md) documents inputs and results, and the
-[mixed-instrument specification](docs/mixed-instrument-spec.md) covers design
-details.
+[mixed-instrument specification](docs/mixed-instrument-spec.md) records the
+original design.
 
 CelesTrak supplies orbit elements; OSCAR and cited sources inform reviewed
 instrument configurations in `apps/mcp-server/data/`. See the
@@ -167,8 +167,8 @@ and failure and retry semantics.
 
 - `apps/` - the three applications above, with Dockerfiles and tests where
   applicable.
-- `docs/` - tool, quickstart, provider, evaluation, deployment, methods, and
-  design guides, plus research notebooks.
+- `docs/` - guides, references, historical design notes, and notebooks; see
+  [docs/README.md](docs/README.md).
 - `examples/` - runnable client example for the MCP tools.
 - `docker-compose.dev.yml`, `docker-compose.deploy.yml` - development and
   deployment stacks.

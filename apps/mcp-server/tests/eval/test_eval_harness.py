@@ -4,8 +4,7 @@ import asyncio
 import json
 import socket
 import time
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from types import SimpleNamespace
 
 import pytest
@@ -14,31 +13,7 @@ import requests
 from eval import model_client, run_eval
 from eval.http_replay import HttpReplay
 from src.clients.celestrak_client import get_satellite_info
-
-
-class LocalHTTPServer:
-    """Loopback ThreadingHTTPServer with fast shutdown polling for offline HTTP tests."""
-
-    def __init__(self, handler_cls, **server_attrs):
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
-        self.httpd.daemon_threads = True
-        for key, value in server_attrs.items():
-            setattr(self.httpd, key, value)
-        self.thread = threading.Thread(
-            target=self.httpd.serve_forever,
-            kwargs={"poll_interval": 0.01},
-            daemon=True,
-        )
-        self.thread.start()
-
-    @property
-    def base_url(self):
-        return f"http://127.0.0.1:{self.httpd.server_port}"
-
-    def close(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        self.thread.join(timeout=2)
+from tests.helpers.eval_cases import LocalHTTPServer
 
 
 def test_offline_replay_supports_celestrak_cold_cache(monkeypatch):

@@ -1,6 +1,8 @@
 # Mixed-instrument geometric access
 
-Status: specification for implementation planning. The product scope follows the accepted design of 2026-10-26. The researcher approved publication as a separate issue linked to the coverage-explorer proposal and confirmed the verification approach below. The tool contract and detailed engineering criteria guide implementation and remain subject to implementation review.
+This is the original mixed-study design from October 26, 2026. For the implemented workflow, methods, and registry, see the [tool guide](tools.md), [methods and limitations](methods-and-limitations.md), and [instrument data guide](../apps/mcp-server/data/README.md).
+
+Original status note (2026-10-26): specification for implementation planning. The product scope follows the accepted design of 2026-10-26. The researcher approved publication as a separate issue linked to the coverage-explorer proposal and confirmed the verification approach below. The tool contract and detailed engineering criteria guide implementation and remain subject to implementation review.
 
 ## Problem statement
 
