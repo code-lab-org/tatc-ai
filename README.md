@@ -68,10 +68,10 @@ ASU Voyager and CreateAI are optional, institution-specific providers alongside
 your own API keys, OpenCode, and the local-only ChatGPT plan. Without ASU
 credentials, leave `VOYAGER_API_KEY` and `CREATEAI_API_KEY` as `replace-me` and
 choose another provider group; add keys under Settings → Data & Privacy →
-Provider API keys or use the local ChatGPT plan. The active config
-([local](apps/librechat/librechat.yaml),
-[deploy template](apps/librechat/librechat.deploy.yaml.template)) drives the
-picker; see the [provider guide](docs/providers.md) for availability.
+Provider API keys or use the local ChatGPT plan. The shared config
+([apps/librechat/librechat.yaml](apps/librechat/librechat.yaml)) drives the
+picker; both compose stacks render it for their environment at startup. See
+the [provider guide](docs/providers.md) for availability.
 
 ## Deploy
 
@@ -133,13 +133,13 @@ docker build -f apps/mcp-server/Dockerfile . -t ghcr.io/code-lab-org/tatc-ai-mcp
 Every pull request reports two checks:
 
 - The `test` job always checks whitespace and selects the relevant MCP,
-  viewer, and repository guardrail tests.
+  LibreChat configuration, viewer, and repository guardrail tests.
 - The `scoped-eval` job runs at most three affected model cases when the
   model-facing snapshot changes; fork PRs skip it and a maintainer runs it
   before merge.
 
-Run the offline Python suite from the repository root with Python 3.13 and the
-MCP server requirements:
+Run the offline Python suites from the repository root with Python 3.13, the
+MCP server requirements, pytest, and Node.js:
 
 ```bash
 python3.13 -m venv apps/mcp-server/.venv
@@ -147,16 +147,15 @@ apps/mcp-server/.venv/bin/python -m pip install -r apps/mcp-server/requirements.
 apps/mcp-server/.venv/bin/python -m pytest
 ```
 
-Use `python -m pytest tests` for just the repository guardrails (needs pytest
-and PyYAML). The [coverage explorer guide](docs/coverage-explorer.md#local-verification) has
-the viewer test command.
+Use `python -m pytest tests apps/librechat/tests` for just the guardrails and
+LibreChat renderer. Those suites need pytest, PyYAML, and Node.js. The
+[coverage explorer guide](docs/coverage-explorer.md#local-verification) has the viewer test command.
 
-The full 25-case eval is a manual command, not a PR check; it becomes the
-release gate when releases exist:
+The full eval runs manually and becomes the release gate when releases exist:
 
 ```bash
 cd apps/mcp-server
-timeout -k 10 900 .venv/bin/python -m eval.run_eval --label mychange
+timeout -k 10 900 .venv/bin/python -m eval.run_eval --provider voyager --models deepseek-v4-1-flash --label mychange
 ```
 
 Model-facing changes must regenerate `eval/fixtures/model_surface.json`; see
@@ -177,7 +176,6 @@ and failure and retry semantics.
   environment variables.
 - `config/deploy/deploy.sh` - forced-command deploy script run on the EC2 host.
 - `scripts/` - repository maintenance helpers such as `merge-pr.sh`.
-- `.github/workflows/` - tests, scoped eval, model checks, image build, and
-  deployment.
+- `.github/workflows/` - tests, scoped eval, image build, and deployment.
 
 Released under the BSD 3-Clause License; see [LICENSE](LICENSE).

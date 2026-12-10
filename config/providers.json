@@ -1,0 +1,161 @@
+{
+  "schema_version": "provider-catalog-v1",
+  "providers": {
+    "voyager": {
+      "display_name": "ASU Voyager",
+      "librechat_endpoint": "ASU Voyager",
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "base_url": "https://openai.rc.asu.edu/v1",
+      "base_url_env": "VOYAGER_BASE_URL",
+      "api_key_env": "VOYAGER_API_KEY",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "createai": {
+      "display_name": "ASU CreateAI",
+      "librechat_endpoint": "ASU CreateAI",
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "base_url": "https://api-main.aiml.asu.edu/v1",
+      "base_url_env": "CREATEAI_BASE_URL",
+      "api_key_env": "CREATEAI_API_KEY",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "opencode": {
+      "display_name": "OpenCode",
+      "librechat_endpoint": "OpenCode",
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "base_url": "https://opencode.ai/inference/openai/v1",
+      "base_url_env": null,
+      "api_key_env": "OPENCODE_API_KEY",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "opencode-go": {
+      "display_name": "OpenCode Go",
+      "librechat_endpoint": "OpenCode Go",
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "base_url": "https://opencode.ai/inference/go/v1",
+      "base_url_env": null,
+      "api_key_env": "OPENCODE_GO_API_KEY",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192,
+      "user_agent": "opencode/1.18.25",
+      "session_header": "x-opencode-session"
+    },
+    "openai": {
+      "display_name": "OpenAI",
+      "librechat_endpoint": "openAI",
+      "kind": "builtin",
+      "protocol": "openai-responses",
+      "compatible_protocols": [
+        "openai-responses",
+        "openai-chat"
+      ],
+      "base_url": "https://api.openai.com/v1",
+      "base_url_env": null,
+      "api_key_env": "OPENAI_API_KEY",
+      "models_env": "OPENAI_MODELS",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "anthropic": {
+      "display_name": "Anthropic",
+      "librechat_endpoint": "anthropic",
+      "kind": "builtin",
+      "protocol": "anthropic-messages",
+      "compatible_protocols": [
+        "anthropic-messages"
+      ],
+      "base_url": "https://api.anthropic.com/v1",
+      "base_url_env": null,
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "models_env": "ANTHROPIC_MODELS",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "google": {
+      "display_name": "Google",
+      "librechat_endpoint": "google",
+      "kind": "builtin",
+      "protocol": "gemini-generate-content",
+      "compatible_protocols": [
+        "gemini-generate-content"
+      ],
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "base_url_env": null,
+      "api_key_env": "GOOGLE_API_KEY",
+      "api_key_env_aliases": [
+        "GOOGLE_KEY"
+      ],
+      "models_env": "GOOGLE_MODELS",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "openrouter": {
+      "display_name": "OpenRouter",
+      "librechat_endpoint": "OpenRouter",
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "base_url": "https://openrouter.ai/api/v1",
+      "base_url_env": null,
+      "api_key_env": "OPENROUTER_API_KEY",
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "custom": {
+      "display_name": "Custom OpenAI-compatible",
+      "librechat_endpoint": null,
+      "kind": "custom",
+      "protocol": "openai-chat",
+      "compatible_protocols": [
+        "openai-chat"
+      ],
+      "base_url": null,
+      "base_url_env": "EVAL_BASE_URL",
+      "api_key_env": null,
+      "requires_explicit_url": true,
+      "requires_api_key_env": true,
+      "eval_capable": true,
+      "local_only": false,
+      "max_output_tokens": 8192
+    },
+    "chatgpt-plan": {
+      "display_name": "ChatGPT Plan",
+      "librechat_endpoint": "ChatGPT Plan",
+      "kind": "custom",
+      "protocol": null,
+      "compatible_protocols": [],
+      "base_url": "http://chatgpt-bridge:8788/v1",
+      "base_url_env": null,
+      "api_key_env": null,
+      "eval_capable": false,
+      "local_only": true,
+      "max_output_tokens": null,
+      "ui_endpoint": {
+        "name": "ChatGPT Plan",
+        "apiKey": "user_provided",
+        "baseURL": "http://chatgpt-bridge:8788/v1",
+        "models": {
+          "default": [],
+          "fetch": false
+        },
+        "titleConvo": true,
+        "titleModel": "current_model",
+        "modelDisplayLabel": "ChatGPT Plan"
+      }
+    }
+  }
+}

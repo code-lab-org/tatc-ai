@@ -155,4 +155,4 @@ docker compose -f docker-compose.deploy.yml restart librechat
 docker image prune -f
 ```
 
-The merge is fast-forward only, so a diverged checkout fails instead of being overwritten. LibreChat restarts on every deploy so template changes are rendered; the compose file does not detect bind-mounted template changes on its own.
+The merge is fast-forward only, so a diverged checkout fails instead of being overwritten. LibreChat restarts on every deploy so config changes are rendered; the compose file does not detect bind-mounted config changes on its own. The shared provider/model catalog in `config/providers.json` and `config/models.json` is part of the checkout and is mounted read-only into LibreChat at startup.

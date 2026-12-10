@@ -3,17 +3,42 @@
 import asyncio
 import json
 import socket
-import threading
 import time
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
 import requests
 
-from eval import run_eval
+from eval import model_client, run_eval
 from eval.http_replay import HttpReplay
 from src.celestrak_client import get_satellite_info
+
+
+class LocalHTTPServer:
+    """Loopback ThreadingHTTPServer with fast shutdown polling for offline HTTP tests."""
+
+    def __init__(self, handler_cls, **server_attrs):
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+        self.httpd.daemon_threads = True
+        for key, value in server_attrs.items():
+            setattr(self.httpd, key, value)
+        self.thread = threading.Thread(
+            target=self.httpd.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
+        )
+        self.thread.start()
+
+    @property
+    def base_url(self):
+        return f"http://127.0.0.1:{self.httpd.server_port}"
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=2)
 
 
 def test_offline_replay_supports_celestrak_cold_cache(monkeypatch):
@@ -41,29 +66,13 @@ class _Handler(BaseHTTPRequestHandler):
         self.server.behavior(self, body, self.server.attempts)
 
 
-class _Server:
+class _Server(LocalHTTPServer):
     def __init__(self, behavior):
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-        self.httpd.daemon_threads = True
-        self.httpd.behavior = behavior
-        self.httpd.attempts = 0
-        self.thread = threading.Thread(
-            target=self.httpd.serve_forever, daemon=True
-        )
-        self.thread.start()
-
-    @property
-    def base_url(self):
-        return f"http://127.0.0.1:{self.httpd.server_port}"
+        super().__init__(_Handler, behavior=behavior, attempts=0)
 
     @property
     def attempts(self):
         return self.httpd.attempts
-
-    def close(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        self.thread.join(timeout=2)
 
 
 def _json_response(handler, payload, status=200):
@@ -86,7 +95,7 @@ def _message(text="ok"):
 def _complete(
     server, *, request_timeout=1.0, conversation_timeout=5.0, record=None
 ):
-    return run_eval.request_completion(
+    return model_client.request_completion(
         server.base_url,
         "test-key",
         b"{}",
@@ -96,17 +105,19 @@ def _complete(
     )
 
 
-def test_default_primary_model_is_validated_against_the_catalog(monkeypatch):
-    assert run_eval.DEFAULT_MODELS == ["deepseek-v4-1-flash"]
-    args = SimpleNamespace(all_models=False, models=None)
-    assert run_eval._selected_models(args) == ["deepseek-v4-1-flash"]
-    monkeypatch.setattr(run_eval, "DEFAULT_MODELS", ["not-a-voyager-model"])
-    with pytest.raises(ValueError, match="not in the LibreChat ASU Voyager catalog"):
+def test_no_implicit_provider_or_model(monkeypatch, tmp_path):
+    monkeypatch.delenv("EVAL_PROVIDER", raising=False)
+    monkeypatch.delenv("EVAL_MODEL", raising=False)
+    monkeypatch.setattr(model_client, "ENV_FILE", tmp_path / "missing.env")
+    args = SimpleNamespace(provider=None, all_models=False, models=None)
+    with pytest.raises(ValueError, match="No eval provider selected"):
         run_eval._selected_models(args)
 
 
 def test_explicit_model_selection_is_sent_as_given():
-    args = SimpleNamespace(all_models=False, models=["not-a-voyager-model"])
+    args = SimpleNamespace(
+        provider="voyager", all_models=False, models=["not-a-voyager-model"]
+    )
     assert run_eval._selected_models(args) == ["not-a-voyager-model"]
 
 
@@ -244,7 +255,7 @@ def test_connection_failure_retries_once():
 
     started = time.monotonic()
     with pytest.raises(run_eval.ModelCallError) as caught:
-        run_eval.request_completion(
+        model_client.request_completion(
             f"http://127.0.0.1:{port}",
             "test-key",
             b"{}",
@@ -300,10 +311,11 @@ def test_default_result_record_redacts_prompts_and_tool_text(tmp_path, monkeypat
     monkeypatch.setenv("VOYAGER_BASE_URL", "http://example.invalid")
     monkeypatch.setenv("VOYAGER_API_KEY", "test-key")
     monkeypatch.setattr(run_eval, "build_cases", lambda _clock: [FakeCase()])
-    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models: [])
+    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models, _no_streaming=(): [])
     monkeypatch.setattr(run_eval, "RESULTS", tmp_path)
 
     args = SimpleNamespace(
+        provider="voyager",
         label="redaction",
         models=["fake-model"],
         all_models=False,
@@ -378,10 +390,11 @@ def test_a_raising_checker_is_recorded_as_a_checker_error(tmp_path, monkeypatch)
     monkeypatch.setenv("VOYAGER_BASE_URL", "http://example.invalid")
     monkeypatch.setenv("VOYAGER_API_KEY", "test-key")
     monkeypatch.setattr(run_eval, "build_cases", lambda _clock: [FakeCase()])
-    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models: [])
+    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models, _no_streaming=(): [])
     monkeypatch.setattr(run_eval, "RESULTS", tmp_path)
 
     args = SimpleNamespace(
+        provider="voyager",
         label="checker-error",
         models=["fake-model"],
         all_models=False,
@@ -533,11 +546,12 @@ def test_run_writes_the_result_file_to_result_out(tmp_path, monkeypatch):
     monkeypatch.setenv("VOYAGER_BASE_URL", "http://example.invalid")
     monkeypatch.setenv("VOYAGER_API_KEY", "test-key")
     monkeypatch.setattr(run_eval, "build_cases", lambda _clock: [FakeCase()])
-    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models: [])
+    monkeypatch.setattr(run_eval, "probe_streams", lambda _harness, _models, _no_streaming=(): [])
     monkeypatch.setattr(run_eval, "RESULTS", tmp_path)
 
     out = tmp_path / "ci-scoped.jsonl"
     args = SimpleNamespace(
+        provider="voyager",
         label="ci-scoped",
         models=["fake-model"],
         all_models=False,
@@ -596,7 +610,7 @@ def test_env_value_reads_a_private_env_file(tmp_path, monkeypatch):
 
 
 def test_voyager_credentials_prefer_the_environment(monkeypatch, tmp_path):
-    monkeypatch.setattr(run_eval, "ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr(model_client, "ENV_FILE", tmp_path / ".env")
     monkeypatch.setenv("VOYAGER_API_KEY", "from-env")
     monkeypatch.setenv("VOYAGER_BASE_URL", "http://env.invalid")
     args = SimpleNamespace(provider="voyager", base_url=None)
@@ -612,7 +626,7 @@ def test_voyager_credentials_fall_back_to_the_env_file(monkeypatch, tmp_path):
     env_file.write_text(
         "VOYAGER_API_KEY=from-file\nVOYAGER_BASE_URL=http://file.invalid\n"
     )
-    monkeypatch.setattr(run_eval, "ENV_FILE", env_file)
+    monkeypatch.setattr(model_client, "ENV_FILE", env_file)
     monkeypatch.delenv("VOYAGER_API_KEY", raising=False)
     monkeypatch.delenv("VOYAGER_BASE_URL", raising=False)
     args = SimpleNamespace(provider="voyager", base_url=None)
@@ -623,7 +637,7 @@ def test_voyager_credentials_fall_back_to_the_env_file(monkeypatch, tmp_path):
 
 
 def test_voyager_base_url_flag_beats_the_environment(monkeypatch, tmp_path):
-    monkeypatch.setattr(run_eval, "ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr(model_client, "ENV_FILE", tmp_path / ".env")
     monkeypatch.setenv("VOYAGER_API_KEY", "from-env")
     monkeypatch.setenv("VOYAGER_BASE_URL", "http://env.invalid")
     args = SimpleNamespace(provider="voyager", base_url="http://flag.invalid")
@@ -636,7 +650,7 @@ def test_voyager_base_url_flag_beats_the_environment(monkeypatch, tmp_path):
 def test_voyager_missing_credentials_name_the_variable_and_file(
     monkeypatch, tmp_path
 ):
-    monkeypatch.setattr(run_eval, "ENV_FILE", tmp_path / "missing.env")
+    monkeypatch.setattr(model_client, "ENV_FILE", tmp_path / "missing.env")
     monkeypatch.delenv("VOYAGER_API_KEY", raising=False)
     monkeypatch.delenv("VOYAGER_BASE_URL", raising=False)
     args = SimpleNamespace(provider="voyager", base_url=None)
@@ -652,18 +666,23 @@ def test_chat_sends_the_requested_reasoning_effort(monkeypatch):
         captured["body"] = json.loads(body)
         return {"content": "ok"}
 
-    monkeypatch.setattr(run_eval, "request_completion", fake_completion)
+    monkeypatch.setattr(model_client, "request_completion", fake_completion)
     harness = object.__new__(run_eval.Harness)
-    harness.base_url = "http://example.invalid"
-    harness.api_key = "key"
-    harness.tools = []
     harness.conversation_timeout = 1
-    harness.request_timeout = 1
-    harness.user_agent = "test"
-    harness.session_id = ""
-    harness.reasoning_effort = "max"
+    harness.client = model_client.ModelClient(
+        "voyager",
+        {"max_output_tokens": 8192},
+        "http://example.invalid",
+        "key",
+        "openai-chat",
+        request_timeout=1,
+        conversation_timeout=1,
+        user_agent="test",
+        reasoning_effort="max",
+    )
+    harness.client.tools = []
 
-    message = harness.chat("deepseek-v4.1-flash", [])
+    message = harness.chat("deepseek-v4.1-flash", [], state={})
 
     assert message == {"content": "ok"}
     assert captured["body"]["reasoning_effort"] == "max"
@@ -687,7 +706,7 @@ def test_run_rejects_now_for_mixed_cases_before_any_model_work(monkeypatch):
     monkeypatch.setattr(
         run_eval, "_provider_credentials", lambda _args: ("http://example", "key")
     )
-    monkeypatch.setattr(run_eval, "_selected_models", lambda _args: ["model"])
+    monkeypatch.setattr(run_eval, "select_models", lambda _args, _provider: ["model"])
     monkeypatch.setattr(run_eval, "build_cases", lambda _clock: [FakeCase()])
 
     def unexpected(*_args, **_kwargs):
@@ -710,3 +729,88 @@ def test_run_rejects_now_for_mixed_cases_before_any_model_work(monkeypatch):
     )
     with pytest.raises(ValueError, match="Mixed cases use the recorded"):
         run_eval.run(args)
+
+
+def test_tool_thread_inherits_conversation_context(monkeypatch):
+    import contextvars
+    from types import SimpleNamespace
+
+    marker = contextvars.ContextVar("marker")
+    marker.set("conversation")
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, _mcp):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def call_tool(self, *_args, **_kwargs):
+            seen["marker"] = marker.get()
+            return SimpleNamespace(
+                is_error=False,
+                content=[SimpleNamespace(text="{}")],
+            )
+
+    monkeypatch.setattr(run_eval, "Client", FakeClient)
+    harness = object.__new__(run_eval.Harness)
+    harness.server = SimpleNamespace(mcp=object())
+    harness.conversation_timeout = 5
+    error, _text = harness.call_tool("probe", {})
+    assert error is False
+    assert seen["marker"] == "conversation"
+
+
+def test_summary_separates_providers_with_the_same_model_id(tmp_path, capsys):
+    import json
+
+    row = {
+        "label": "compare",
+        "provider": "opencode",
+        "protocol": "openai-chat",
+        "model": "kimi-k3",
+        "case": "fake_case",
+        "status": "ok",
+        "passed": True,
+        "tool_errors": 0,
+        "checks": {},
+        "reported_result_id": True,
+    }
+    other = {
+        **row,
+        "provider": "opencode-go",
+        "passed": False,
+    }
+    path = tmp_path / "rows.jsonl"
+    path.write_text(
+        json.dumps(row) + "\n" + json.dumps(other) + "\n",
+        encoding="utf-8",
+    )
+    run_eval.summarize([path])
+    output = capsys.readouterr().out
+    kimi_lines = [line for line in output.splitlines() if "kimi-k3" in line]
+    assert len(kimi_lines) == 2
+    assert any("opencode-go" in line for line in kimi_lines)
+    assert any("opencode/" in line for line in kimi_lines)
+    assert any("100%" in line for line in kimi_lines)
+    assert any("0%" in line for line in kimi_lines)
+
+
+def test_incomplete_trace_is_scored_not_infrastructure(monkeypatch):
+    from eval.model_client import ModelCallError
+
+    class FakeClient:
+        def chat(self, *_args, **_kwargs):
+            raise ModelCallError("incomplete", "cut off")
+
+    harness = object.__new__(run_eval.Harness)
+    harness.system = "system"
+    harness.conversation_timeout = 5
+    harness.client = FakeClient()
+    trace = harness.converse("model", "prompt")
+    assert trace.stop == "incomplete"
+    assert trace.error_category == ""

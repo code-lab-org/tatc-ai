@@ -4,6 +4,17 @@ This walks through one mixed-instrument study in LibreChat, from request to expo
 
 ## Before you start
 
+Create `apps/librechat/.env` if it does not already exist (keep your existing file if you have already configured one):
+
+```sh
+if [ ! -f apps/librechat/.env ]; then
+  cp apps/librechat/.env.example apps/librechat/.env
+  chmod 600 apps/librechat/.env
+fi
+```
+
+See the [provider guide](providers.md) if you want to configure API keys or choose a provider without ASU credentials.
+
 Start the development stack:
 
 ```sh
