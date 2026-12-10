@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from fastmcp import Client
 
-from src.configuration_registry import isolated_refresh_state
+from src.instruments.configuration_registry import isolated_refresh_state
 
 from . import reporting
 from .cases import Call, Clock, Trace, build_cases
@@ -157,9 +157,9 @@ class Harness:
         session_id: str = "",
         reasoning_effort: Optional[str] = None,
     ):
-        import src.generic_coverage as gc
+        import src.coverage.generic_coverage as gc
         import src.server as server
-        import src.source_library as source_library
+        import src.instruments.source_library as source_library
 
         # Pin "now" for OMM freshness so a replayed cache keeps validating.
         original = gc._validate_omm_freshness

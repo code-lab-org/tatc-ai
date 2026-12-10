@@ -4,8 +4,8 @@ Read `README.md` before changing the stack or its deployment setup.
 
 ## Code map
 
-- `apps/mcp-server/src/` contains MCP tools, input validation, TAT-C integration, data formatting, and map rendering.
-- `apps/mcp-server/tests/` covers server behavior and offline unit checks. `apps/librechat/tests/` covers rendered configuration, and `tests/` covers repository guardrails.
+- `apps/mcp-server/src/` contains package modules for clients, coverage, instruments, studies, results, visualization, and utils; `server.py` composes FastMCP and registers the `tools/` functions.
+- `apps/mcp-server/tests/` groups offline checks by source domain. `apps/librechat/tests/` covers rendered configuration, and `tests/` covers repository guardrails.
 - `apps/mcp-server/eval/run_eval.py` runs evals, `cases.py` builds cases and checks, `eval/model_client.py` handles provider protocols, `eval/reporting.py` writes results, `scoped_cases.py` maps tools to cases, `ci.py` gates scoped CI runs, and `fixtures/` stores the model-facing snapshot and source library.
 - `config/providers.json` and `config/models.json` are the shared provider/model catalog for LibreChat and the eval.
 - `apps/librechat/librechat.yaml` is the shared LibreChat config, with marked blocks for development and deployment settings.

@@ -16,9 +16,9 @@ const fixture = JSON.parse(
       "-c",
       [
         "from pathlib import Path",
-        "from src.coverage_analysis import CoverageRequest, analyze",
+        "from src.coverage.coverage_analysis import CoverageRequest, analyze",
         "import json",
-        "request = CoverageRequest.model_validate_json(Path('apps/mcp-server/src/coverage-scenario.json').read_text())",
+        "request = CoverageRequest.model_validate_json(Path('apps/mcp-server/src/visualization/assets/coverage-scenario.json').read_text())",
         "print(json.dumps(analyze(request, include_tracks=True)))",
       ].join("\n"),
     ],
@@ -37,7 +37,7 @@ const pointedFixture = JSON.parse(
     [
       "-c",
       [
-        "from src.coverage_analysis import CoverageRequest, analyze",
+        "from src.coverage.coverage_analysis import CoverageRequest, analyze",
         "import json",
         "request = CoverageRequest.model_validate({'satellites': [{'name': 'S', 'orbit': {'type': 'circular', 'mean_altitude': 550000, 'inclination': 97.5, 'right_ascension_ascending_node': 0, 'true_anomaly': 0, 'epoch': '2026-10-07T00:00:00Z'}, 'instruments': [{'name': 'Pointed', 'field_of_regard': 100, 'cross_track_field_of_view': 100, 'along_track_field_of_view': 2}]}], 'points': [{'name': 'P', 'latitude': 45, 'longitude': -100}], 'start_time': '2026-10-07T00:00:00Z', 'end_time': '2026-10-07T12:00:00Z'})",
         "print(json.dumps(analyze(request, include_tracks=True)))",
@@ -58,7 +58,7 @@ const conicalFixture = JSON.parse(
     [
       "-c",
       [
-        "from src.coverage_analysis import CoverageRequest, analyze",
+        "from src.coverage.coverage_analysis import CoverageRequest, analyze",
         "import json",
         "request = CoverageRequest.model_validate({'satellites': [{'name': 'S', 'orbit': {'type': 'circular', 'mean_altitude': 550000, 'inclination': 97.5, 'right_ascension_ascending_node': 0, 'true_anomaly': 0, 'epoch': '2026-10-07T00:00:00Z'}, 'instruments': [{'name': 'Conical', 'cone_angle': 47.5, 'along_track_field_of_view': 1}]}], 'points': [{'name': 'P', 'latitude': 45, 'longitude': -100}], 'start_time': '2026-10-07T00:00:00Z', 'end_time': '2026-10-07T12:00:00Z'})",
         "print(json.dumps(analyze(request, include_tracks=True)))",
@@ -73,11 +73,11 @@ const conicalFixture = JSON.parse(
   ),
 );
 const html = fs.readFileSync(
-  path.join(root, "apps/mcp-server/src/coverage_view.html"),
+  path.join(root, "apps/mcp-server/src/visualization/assets/coverage_view.html"),
   "utf8",
 );
 const code = fs.readFileSync(
-  path.join(root, "apps/mcp-server/src/coverage_view.js"),
+  path.join(root, "apps/mcp-server/src/visualization/assets/coverage_view.js"),
   "utf8",
 );
 
@@ -104,7 +104,7 @@ async function setup({
     view: "coverage",
     scenario: JSON.parse(
       fs.readFileSync(
-        path.join(root, "apps/mcp-server/src/coverage-scenario.json"),
+        path.join(root, "apps/mcp-server/src/visualization/assets/coverage-scenario.json"),
         "utf8",
       ),
     ),
@@ -211,7 +211,7 @@ async function setup({
   };
   for (const name of ["scene_data.js", "research_view.js"])
     w.eval(
-      fs.readFileSync(path.join(root, "apps/mcp-server/src", name), "utf8"),
+      fs.readFileSync(path.join(root, "apps/mcp-server/src/visualization/assets", name), "utf8"),
     );
   w.eval(code);
   await w.tatcStudy;
@@ -1274,7 +1274,7 @@ test("invalid sampled footprints are hidden and excluded from the trail", async 
 
 test("a native polar footprint sequence keeps each sampled polygon intact", async () => {
   const movie = JSON.parse(execFileSync(process.env.TATC_PYTHON || "python3", ["-c",
-    "import json; from tests.polar_fixtures import polar_movie; print(json.dumps(polar_movie()))"], {
+    "import json; from tests.helpers.polar_fixtures import polar_movie; print(json.dumps(polar_movie()))"], {
       cwd: root, env: {...process.env, PYTHONPATH: path.join(root,"apps/mcp-server")}, encoding:"utf8",
   }));
   const {dom, viewer} = await setup({editFixture: (data) => Object.assign(data,movie)});
@@ -1320,7 +1320,7 @@ test("other presentations retain 3D map defaults", async () => {
 
 test("polar dissolved patches triangulate, outline only native boundaries, and export original geometry", async () => {
   const polar = JSON.parse(execFileSync(process.env.TATC_PYTHON || "python3", ["-c",
-    "import json; from tests.polar_fixtures import polar_cases; print(json.dumps(polar_cases()[0]))"],
+    "import json; from tests.helpers.polar_fixtures import polar_cases; print(json.dumps(polar_cases()[0]))"],
     {cwd: root, env: {...process.env, PYTHONPATH: path.join(root, "apps/mcp-server")}, encoding: "utf8"}));
   const area = {type: "FeatureCollection", features: [{type: "Feature", properties: {instrument: "Polar"},
     geometry: polar.native, cesium_parts: polar.parts, cesium_boundary: polar.boundaries}]};
