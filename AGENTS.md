@@ -5,14 +5,15 @@ Read `README.md` before changing the stack or its deployment setup.
 ## Code map
 
 - `apps/mcp-server/src/` contains MCP tools, input validation, TAT-C integration, data formatting, and map rendering.
-- `apps/mcp-server/tests/` covers server behavior and offline unit checks, and `tests/` covers repository guardrails.
-- `apps/mcp-server/eval/run_eval.py` runs evals, `cases.py` builds cases and checks, `scoped_cases.py` maps tools to cases, `ci.py` gates scoped CI runs, and `fixtures/` stores the model-facing snapshot and source library.
-- `apps/librechat/librechat.yaml` configures the development LibreChat upstream image.
-- `apps/librechat/librechat.deploy.yaml.template` supplies deployment settings rendered into that upstream image at startup.
-- Keep shared LibreChat model and tool settings consistent across both files. Preserve the URLs and authentication settings for each environment. The ChatGPT Plan endpoint and spec are development only, because OpenAI offers plan usage to locally hosted apps.
+- `apps/mcp-server/tests/` covers server behavior and offline unit checks. `apps/librechat/tests/` covers rendered configuration, and `tests/` covers repository guardrails.
+- `apps/mcp-server/eval/run_eval.py` runs evals, `cases.py` builds cases and checks, `eval/model_client.py` handles provider protocols, `eval/reporting.py` writes results, `scoped_cases.py` maps tools to cases, `ci.py` gates scoped CI runs, and `fixtures/` stores the model-facing snapshot and source library.
+- `config/providers.json` and `config/models.json` are the shared provider/model catalog for LibreChat and the eval.
+- `apps/librechat/librechat.yaml` is the shared LibreChat config, with marked blocks for development and deployment settings.
+- `apps/librechat/render-config.cjs` renders that shared file into `/app/librechat.yaml` at container start; both compose files run it.
+- Keep shared LibreChat UI settings in `librechat.yaml` and model entries in the catalog. The renderer inserts the model lists and environment-specific blocks. Preserve MCP URLs and authentication for each environment. The ChatGPT Plan endpoint and specs are development only.
 - `apps/chatgpt-bridge/` handles ChatGPT plan sign-in and translates requests. See `docs/providers.md`.
 - `docker-compose.dev.yml` and `docker-compose.deploy.yml` define the development and deployment stacks.
-- `config/` contains Dex and EC2 deployment scripts. `docs/` contains research notebooks.
+- `config/` contains the provider/model catalog, Dex, and EC2 deployment scripts. `docs/` contains research notebooks.
 - `apps/mcp-server/data/README.md` defines the configuration registry, source library, and claim form.
 
 ## TAT-C first
@@ -28,10 +29,12 @@ This server is a model-facing interface to TAT-C, not a reimplementation of it.
 
 ## Development and checks
 
+Run deterministic tests first. For local LLM evals, use the developer's explicit provider/model or their EVAL_PROVIDER and EVAL_MODEL settings in apps/mcp-server/.env. If unset or credentials are missing, ask before running a live eval; never silently switch provider/model. CI uses its explicitly configured provider/model. Prefer scoped evals for affected tools; see docs/evaluation.md.
+
 - Match the Python minor version in `apps/mcp-server/Dockerfile` for local server work and checks.
 - With `apps/mcp-server/requirements.txt` and `pytest` installed, run `python -m pytest apps/mcp-server/tests` from the repository root.
 - Pull requests that change `apps/mcp-server/**` or `.github/workflows/test-mcp-server.yml` run tests with fixed reference cases.
-- Run `python -m pytest tests` for workflow, merge, and deployment OIDC guardrails (needs pytest and PyYAML). Docs-only pull requests run the repository guardrails.
+- Run `python -m pytest tests` for workflow and merge guardrails, and `python -m pytest apps/librechat/tests` for LibreChat configuration. Both need pytest and PyYAML. LibreChat tests also need Node.js. Docs-only pull requests run the repository guardrails.
 - Every pull request reports two checks: the `test` job and the `scoped-eval` job. A checker failure, a checker that raises, or a run that exits without result rows is a failed check; a timeout before any row is written is retried. A provider or harness error retries once while the job budget allows, then is recorded as unmeasured and does not block. A gaps-only change passes green with the gaps in the step summary; the reviewer decides whether to add a case. Agents must verify both checks before merging; see [Merging](#merging).
 - The `scoped-eval` job runs the eval only when the model-facing snapshot changed. A fork pull request skips the eval and gets a green check, so a maintainer runs the scoped eval before merge. The full eval is a manual command (see `docs/evaluation.md`) until releases exist, when it becomes the release gate.
 - Report checks that you could not run and the reason.

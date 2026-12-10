@@ -1,65 +1,78 @@
-"""Tool-calling eval for the TATC MCP server across ASU Voyager models.
+"""Tool-calling eval for the TATC MCP server.
 
 Each model gets the server's real tool list and instructions, the way
 LibreChat presents them (tools named <tool>_mcp_tatc, server instructions
-in the system message), and works through the legacy coverage, conical,
-pointed, and mixed study cases in cases.py.
-Tool calls run in-process against the real server through a FastMCP
-client; CelesTrak and OSCAR responses replay from a recorded cache.
-Checks score what the server actually computed.
+in the system message), and works through the coverage, conical, pointed,
+and mixed study cases. Tool calls run in-process against the real server
+through a FastMCP client; CelesTrak and OSCAR responses replay from a
+recorded cache. Checks score what the server actually computed.
+
+The eval reads the neutral provider/model catalog under config/. It does not
+import LibreChat, its YAML, its Node renderer, or MongoDB. Credentials come
+from the process environment or apps/mcp-server/.env.
 
 Usage, from apps/mcp-server:
-    .venv312/bin/python -m eval.run_eval --label baseline
-    .venv312/bin/python -m eval.run_eval --label trial --models glm-5-3 qwen38-27b
-    .venv312/bin/python -m eval.run_eval --label affected --repeats 3
-    .venv312/bin/python -m eval.run_eval --compare eval/results/a.jsonl eval/results/b.jsonl
-    .venv312/bin/python -m eval.run_eval --stream-only    # just the streaming probe
-    .venv312/bin/python -m eval.run_eval --write-snapshot  # pin the model-facing surface
+    .venv/bin/python -m eval.run_eval --provider voyager --models deepseek-v4-1-flash --label baseline
+    .venv/bin/python -m eval.run_eval --provider opencode-go --models deepseek-v4.1-flash --label trial
+    .venv/bin/python -m eval.run_eval --compare eval/results/a.jsonl eval/results/b.jsonl
+    .venv/bin/python -m eval.run_eval --stream-only --provider voyager --models deepseek-v4-1-flash
+    .venv/bin/python -m eval.run_eval --write-snapshot
 
-The routine model is deepseek-v4-1-flash. Select others explicitly with
---models, or every Voyager model with --all-models. Budgets default to 180
-seconds per request and 600 seconds per conversation; override them with
---request-timeout and --conversation-timeout. The result file keeps only
-scores unless --save-traces is passed. A small per-request file records
-model, case, turn, attempt, bytes, duration, usage, request ID, and error
-category without prompts or tool text.
-
-Reads VOYAGER_API_KEY and VOYAGER_BASE_URL from the environment, falling
-back to apps/librechat/.env. Sends prompts and tool schemas to the ASU
-proxy; no project code or data.
+Provider selection is explicit: --provider, then EVAL_PROVIDER in the
+process environment, then EVAL_PROVIDER in apps/mcp-server/.env. Model
+selection is --models, --all-models, then EVAL_MODEL only when it belongs to
+the selected provider. No provider or model is assumed.
 """
 
 import argparse
 import asyncio
+import contextvars
 import json
-import os
 import shutil
-import socket
 import sys
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
 import uuid
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-import yaml
 from fastmcp import Client
 
 from src.configuration_registry import isolated_refresh_state
 
+from . import reporting
 from .cases import Call, Clock, Trace, build_cases
 from .http_replay import HttpReplay
+from .model_client import (
+    ConversationTimeout,
+    ContextOverflow,
+    ModelCallError,
+    ModelClient,
+    PROVIDER_CHOICES,
+    RequestTimeout,
+    SUPPORTED_PROTOCOLS,
+    _env_value as _model_env_value,
+    _error_category,
+    _provider_credentials,
+    _remaining,
+    judge_stream as _model_judge_stream,
+    provider_models,
+    resolve_protocol,
+    resolve_provider,
+    select_models,
+)
+
+# Reexported for tests and callers that import them from the eval entrypoint.
+_env_value = _model_env_value
+judge_stream = _model_judge_stream
+
 
 HERE = Path(__file__).resolve().parent
-ENV_FILE = Path(os.environ.get("EVAL_ENV_FILE", HERE.parents[1] / "librechat" / ".env"))
-MCP_ENV_FILE = HERE.parent / ".env"
+ENV_FILE = HERE.parent / ".env"
 RESULTS = HERE / "results"
 SNAPSHOT = HERE / "fixtures" / "model_surface.json"
 # The claim-form eval case cites the committed fixture library; the harness
@@ -70,278 +83,13 @@ SUFFIX = "_mcp_tatc"
 MAX_TURNS = 20
 REQUEST_TIMEOUT = 180
 CONVERSATION_TIMEOUT = 600
-MAX_REQUEST_ATTEMPTS = 2
-MAX_RESPONSE_BYTES = 32 * 1024 * 1024
-MAX_ERROR_BYTES = 1024 * 1024
-CONTEXT_MARKERS = (
-    "contextwindowexceeded",
-    "context length",
-    "context window",
-    "maximum context",
-    "too many tokens",
-)
-
-# The ASU Voyager models TATC AI offers, read from LibreChat's modelSpecs so
-# the two lists cannot drift apart; pass --models to try others. CreateAI
-# specs are skipped: the eval talks to the Voyager proxy.
-LIBRECHAT_CONFIG = HERE.parents[1] / "librechat" / "librechat.yaml"
-_PRESETS = [
-    spec["preset"]
-    for spec in yaml.safe_load(LIBRECHAT_CONFIG.read_text())["modelSpecs"]["list"]
-    if spec["preset"]["endpoint"] == "ASU Voyager"
-]
-MODELS = [preset["model"] for preset in _PRESETS]
-DEFAULT_MODELS = ["deepseek-v4-1-flash"]
-OPENCODE_GO_BASE_URL = "https://opencode.ai/inference/go/v1"
-OPENCODE_GO_DEFAULT_MODEL = "deepseek-v4.1-flash"
-OPENCODE_GO_USER_AGENT = "opencode/1.18.25"
-# Models LibreChat is told not to stream; the probe reports them without failing.
-NO_STREAMING = {preset["model"] for preset in _PRESETS if preset.get("disableStreaming")}
 STREAM_PROMPT = "Look up the ISS with the satellite search tool."
 
 
-def judge_stream(events: List[Dict[str, Any]]) -> str:
-    """Judge streamed chunks the way LibreChat's LangChain client reads them.
-
-    It starts a message from the first delta's role and drops tool calls
-    streamed without one.
-    """
-    deltas = [e["choices"][0]["delta"] for e in events if e.get("choices")]
-    if not deltas or deltas[0].get("role") != "assistant":
-        return "missing role"
-    if not any(d.get("tool_calls") for d in deltas):
-        return "no tool call"
-    return "ok"
-
-
-def load_env(path: Path) -> Dict[str, str]:
-    values = {}
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, value = line.split("=", 1)
-            values[key.strip()] = value.strip()
-    return values
-
-
-class ContextOverflow(Exception):
-    """The conversation outgrew the model's context; scored as a failure."""
-
-
-class RequestTimeout(Exception):
-    """One request exceeded its wall-clock budget."""
-
-
-class ConversationTimeout(Exception):
-    """One conversation or tool call exceeded its wall-clock budget."""
-
-
-class ModelCallError(Exception):
-    """A model request failed; ``category`` is safe to log."""
-
-    def __init__(self, category: str, message: str):
-        super().__init__(message)
-        self.category = category
-
-
-def _remaining(deadline: float) -> float:
-    return deadline - time.monotonic()
-
-
-def _set_response_timeout(response: Any, seconds: float) -> None:
-    """Keep a trickle-reading response inside a total deadline."""
-    try:
-        response.fp.raw._sock.settimeout(max(0.001, seconds))
-    except (AttributeError, OSError):
-        pass
-
-
-def _read_bounded(
-    response: Any, deadline: float, *, max_bytes: int = MAX_RESPONSE_BYTES
-) -> bytes:
-    """Read a response in chunks, enforcing a total wall-clock deadline."""
-    chunks = []
-    total = 0
-    read = getattr(response, "read1", None)
-    if read is None:
-        read = getattr(getattr(response, "fp", None), "read1", None)
-    if read is None:
-        read = response.read
-    while True:
-        remaining = _remaining(deadline)
-        if remaining <= 0:
-            raise RequestTimeout("request budget expired while reading the response")
-        _set_response_timeout(response, remaining)
-        try:
-            chunk = read(65536)
-        except (socket.timeout, TimeoutError) as exc:
-            raise RequestTimeout(
-                "request budget expired while reading the response"
-            ) from exc
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > max_bytes:
-            raise ModelCallError(
-                "response_too_large", f"response exceeded {max_bytes} bytes"
-            )
-        chunks.append(chunk)
-    return b"".join(chunks)
-
-
-def _has_context_marker(body: bytes) -> bool:
-    text = body.decode("utf-8", "replace").lower()
-    return any(marker in text for marker in CONTEXT_MARKERS)
-
-
-def _error_category(exc: BaseException) -> str:
-    if isinstance(exc, (RequestTimeout, ConversationTimeout, TimeoutError, socket.timeout)):
-        return "timeout"
-    if isinstance(exc, ContextOverflow):
-        return "context_overflow"
-    if isinstance(exc, ModelCallError):
-        return exc.category
-    if isinstance(exc, urllib.error.HTTPError):
-        return f"http_{exc.code}"
-    if isinstance(exc, urllib.error.URLError):
-        return "connection"
-    return "harness_error"
-
-
-def request_completion(
-    base_url: str,
-    api_key: str,
-    body: bytes,
-    *,
-    request_timeout: float,
-    conversation_deadline: float,
-    record: Any = None,
-    user_agent: str = "tatc-ai-eval/1.0",
-    session_id: str = "",
-) -> Dict[str, Any]:
-    """Post one completion request with bounded reads and one retry.
-
-    Retries only a connection failure, 429, 502, or 503. Read timeouts,
-    context overflow, and other client errors fail immediately. The retry
-    shares the conversation deadline, so no attempt can outlive it.
-    """
-    error: Optional[BaseException] = None
-    category = ""
-    for attempt in range(MAX_REQUEST_ATTEMPTS):
-        remaining = _remaining(conversation_deadline)
-        if remaining <= 0:
-            raise RequestTimeout("conversation budget expired before the request")
-        request_deadline = time.monotonic() + min(request_timeout, remaining)
-        started = time.monotonic()
-        response_bytes = 0
-        usage = None
-        request_id = None
-        try:
-            request = urllib.request.Request(
-                base_url + "/chat/completions",
-                data=body,
-                headers={
-                    "Authorization": "Bearer " + api_key,
-                    "Content-Type": "application/json",
-                    "User-Agent": user_agent,
-                    **({"x-opencode-session": session_id} if session_id else {}),
-                },
-            )
-            with urllib.request.urlopen(
-                request, timeout=max(0.001, _remaining(request_deadline))
-            ) as response:
-                raw = _read_bounded(response, request_deadline)
-                response_bytes = len(raw)
-            payload = json.loads(raw)
-            usage = payload.get("usage")
-            request_id = payload.get("id")
-            message = payload["choices"][0]["message"]
-        except RequestTimeout as exc:
-            error, category = exc, "timeout"
-        except ModelCallError as exc:
-            error, category = exc, exc.category
-        except urllib.error.HTTPError as exc:
-            # Read the whole bounded error body: proxy context errors can sit
-            # well past the first few hundred bytes.
-            try:
-                raw = _read_bounded(exc, request_deadline, max_bytes=MAX_ERROR_BYTES)
-                response_bytes = len(raw)
-            except RequestTimeout as timeout_exc:
-                error, category = timeout_exc, "timeout"
-            else:
-                if _has_context_marker(raw):
-                    error, category = ContextOverflow(), "context_overflow"
-                else:
-                    category = f"http_{exc.code}"
-                    detail = raw[:300].decode("utf-8", "replace")
-                    error = ModelCallError(category, f"HTTP {exc.code}: {detail!r}")
-        except (TimeoutError, socket.timeout) as exc:
-            error, category = exc, "timeout"
-        except urllib.error.URLError as exc:
-            reason = getattr(exc, "reason", exc)
-            if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in str(
-                reason
-            ).lower():
-                error, category = exc, "timeout"
-            else:
-                error, category = exc, "connection"
-        except (ConnectionError, OSError) as exc:
-            error, category = exc, "connection"
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            error, category = exc, "protocol"
-        else:
-            # Record a completed request outside the network exception path so
-            # a local log write failure cannot retry a request that succeeded.
-            if record is not None:
-                record(
-                    attempt=attempt,
-                    request_bytes=len(body),
-                    response_bytes=response_bytes,
-                    duration=time.monotonic() - started,
-                    usage=usage,
-                    request_id=request_id,
-                    error_category=None,
-                )
-            return message
-        if record is not None:
-            record(
-                attempt=attempt,
-                request_bytes=len(body),
-                response_bytes=response_bytes,
-                duration=time.monotonic() - started,
-                usage=usage,
-                request_id=request_id,
-                error_category=category,
-            )
-        if isinstance(error, ContextOverflow):
-            raise error
-        if category not in ("connection", "http_429", "http_502", "http_503"):
-            break
-    if isinstance(error, RequestTimeout):
-        raise error
-    if category == "timeout":
-        raise RequestTimeout(f"request budget expired: {error!r}")
-    if isinstance(error, ModelCallError):
-        raise error
-    raise ModelCallError(category or "harness_error", f"model call failed: {error!r}")
-
-
-def _scored_fields(trace: Trace, checks: Dict[str, bool]) -> Dict[str, Any]:
-    """Build the result row fields a scored conversation carries."""
-    summary_id = next(
-        (c.parsed["result_id"] for c in reversed(trace.calls) if c.parsed and c.parsed.get("result_id")),
-        None,
-    )
-    return {
-        "status": "ok",
-        "passed": all(checks.values()),
-        "checks": checks,
-        "tool_errors": sum(c.error for c in trace.calls),
-        "tool_calls": len(trace.calls),
-        "turns": trace.turns,
-        "stop": trace.stop,
-        "reported_result_id": bool(summary_id and summary_id in trace.final),
-    }
+def _selected_models(args: argparse.Namespace) -> List[str]:
+    """Backward-compatible wrapper around explicit provider/model selection."""
+    provider_id, _provider = resolve_provider(args)
+    return select_models(args, provider_id)
 
 
 def _list_tools(server):
@@ -400,6 +148,9 @@ class Harness:
         hide: Sequence[str],
         clock: Clock,
         *,
+        provider_id: str = "voyager",
+        provider: Optional[Dict[str, Any]] = None,
+        protocol: str = "openai-chat",
         request_timeout: float = REQUEST_TIMEOUT,
         conversation_timeout: float = CONVERSATION_TIMEOUT,
         user_agent: str = "tatc-ai-eval/1.0",
@@ -412,7 +163,9 @@ class Harness:
 
         # Pin "now" for OMM freshness so a replayed cache keeps validating.
         original = gc._validate_omm_freshness
-        gc._validate_omm_freshness = lambda records, norad, now=None: original(records, norad, clock.now)
+        gc._validate_omm_freshness = lambda records, norad, now=None: original(
+            records, norad, clock.now
+        )
         # Combine the eval fixture document with the production library so
         # the claim-form case and the reviewed registry records both resolve.
         self._source_library = tempfile.TemporaryDirectory(
@@ -451,6 +204,19 @@ class Harness:
             f"Current date and time: {clock.now.strftime('%Y-%m-%d %H:%M')} UTC.\n\n"
             + tools["server_instructions"]
         )
+        self.client = ModelClient(
+            provider_id,
+            provider or {"max_output_tokens": 8192},
+            self.base_url,
+            self.api_key,
+            protocol,
+            request_timeout=request_timeout,
+            conversation_timeout=conversation_timeout,
+            user_agent=user_agent,
+            session_id=session_id,
+            reasoning_effort=reasoning_effort,
+        )
+        self.client.tools = self.tools
 
     def close(self) -> None:
         """Restore the production library before removing the staged copy."""
@@ -474,7 +240,8 @@ class Harness:
             except BaseException as exc:  # handed back to the conversation thread
                 result["error"] = exc
 
-        thread = threading.Thread(target=run, daemon=True)
+        context = contextvars.copy_context()
+        thread = threading.Thread(target=lambda: context.run(run), daemon=True)
         thread.start()
         thread.join(max(0.0, _remaining(deadline)))
         if thread.is_alive():
@@ -496,62 +263,24 @@ class Harness:
         case_id: Optional[str] = None,
         turn: Optional[int] = None,
         recorder: Any = None,
+        state: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        # A complete sourced configuration must fit in one tool-call response.
-        request = {
-            "model": model,
-            "messages": messages,
-            "tools": self.tools,
-            "max_tokens": 8192,
-        }
-        if self.reasoning_effort:
-            request["reasoning_effort"] = self.reasoning_effort
-        body = json.dumps(request).encode()
         deadline = deadline or time.monotonic() + self.conversation_timeout
         record = None
         if recorder is not None:
             record = lambda **row: recorder(
                 model=model, case=case_id, turn=turn, **row
             )
-        return request_completion(
-            self.base_url,
-            self.api_key,
-            body,
-            request_timeout=self.request_timeout,
-            conversation_deadline=deadline,
+        return self.client.chat(
+            model,
+            messages,
+            state=state if state is not None else {},
+            deadline=deadline,
             record=record,
-            user_agent=self.user_agent,
-            session_id=self.session_id,
         )
 
     def probe_stream(self, model: str) -> str:
-        """Stream one short tool-using request and judge it with judge_stream."""
-        body = json.dumps({
-            "model": model, "stream": True, "max_tokens": 512, "tools": self.tools,
-            "messages": [{"role": "system", "content": self.system},
-                         {"role": "user", "content": STREAM_PROMPT}],
-        }).encode()
-        request = urllib.request.Request(
-            self.base_url + "/chat/completions",
-            data=body,
-            headers={
-                "Authorization": "Bearer " + self.api_key,
-                "Content-Type": "application/json",
-                "User-Agent": self.user_agent,
-                **({"x-opencode-session": self.session_id} if self.session_id else {}),
-            },
-        )
-        deadline = time.monotonic() + self.request_timeout
-        try:
-            with urllib.request.urlopen(
-                request, timeout=max(0.001, _remaining(deadline))
-            ) as response:
-                raw = _read_bounded(response, deadline)
-        except (OSError, RequestTimeout) as exc:  # includes URLError and HTTPError
-            return f"error {exc!r}"[:80]
-        lines = [line.decode().strip() for line in raw.splitlines()]
-        return judge_stream([json.loads(line[5:]) for line in lines
-                             if line.startswith("data:") and "[DONE]" not in line])
+        return self.client.probe_stream(model, self.tools, self.system)
 
     def converse(
         self,
@@ -564,6 +293,7 @@ class Harness:
     ) -> Trace:
         trace = Trace(prompt=prompt)
         deadline = deadline or time.monotonic() + self.conversation_timeout
+        state: Dict[str, Any] = {}
         messages: List[Dict[str, Any]] = [
             {"role": "system", "content": self.system},
             {"role": "user", "content": prompt},
@@ -583,6 +313,7 @@ class Harness:
                     case_id=case_id,
                     turn=trace.turns,
                     recorder=recorder,
+                    state=state,
                 )
             except ContextOverflow:
                 trace.stop = "context_overflow"
@@ -593,6 +324,13 @@ class Harness:
                 trace.error = str(exc)[:300]
                 return trace
             except ModelCallError as exc:
+                if exc.category == "incomplete":
+                    # A truncated provider reply is a failed measured run, not
+                    # an infrastructure outage; score its checks like a completed
+                    # but unusable answer so the CI gate can block.
+                    trace.stop = "incomplete"
+                    trace.error = str(exc)[:300]
+                    return trace
                 trace.stop = "infra_error"
                 trace.error_category = exc.category
                 trace.error = str(exc)[:300]
@@ -602,7 +340,16 @@ class Harness:
                 trace.final = message.get("content") or ""
                 trace.stop = "answered"
                 return trace
-            messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+            assistant_message = {
+                "role": "assistant",
+                "content": message.get("content") or "",
+                "tool_calls": calls,
+            }
+            if message.get("gemini_parts"):
+                assistant_message["gemini_parts"] = message["gemini_parts"]
+            if message.get("reasoning_details") is not None:
+                assistant_message["reasoning_details"] = message["reasoning_details"]
+            messages.append(assistant_message)
             for tool_call in calls:
                 if _remaining(deadline) <= 0:
                     trace.stop = "timeout"
@@ -614,11 +361,18 @@ class Harness:
                 raw_name = tool_call["function"]["name"]
                 name = raw_name[: -len(SUFFIX)] if raw_name.endswith(SUFFIX) else raw_name
                 try:
-                    args = json.loads(tool_call["function"].get("arguments") or "{}")
+                    raw_arguments = tool_call["function"].get("arguments")
+                    args = json.loads(
+                        "{}" if raw_arguments is None else raw_arguments
+                    )
                     if not isinstance(args, dict):
                         raise ValueError("arguments must be a JSON object")
                 except ValueError as exc:
-                    args, error, text = {}, True, f"Error: tool arguments were not valid JSON: {exc}"
+                    args, error, text = (
+                        {},
+                        True,
+                        f"Error: tool arguments were not valid JSON: {exc}",
+                    )
                 else:
                     if name not in self.tool_names:
                         error, text = True, f"Error: tool not found: {raw_name}"
@@ -649,21 +403,42 @@ class Harness:
                         parsed = json.loads(text)
                     except ValueError:
                         pass
-                trace.calls.append(Call(name, args, error, text, parsed if isinstance(parsed, dict) else None))
-                messages.append({"role": "tool", "tool_call_id": call_id, "content": text})
+                trace.calls.append(
+                    Call(
+                        name,
+                        args,
+                        error,
+                        text,
+                        parsed if isinstance(parsed, dict) else None,
+                    )
+                )
+                messages.append(
+                    {"role": "tool", "tool_call_id": call_id, "content": text}
+                )
         trace.stop = "turn_limit"
         return trace
 
 
-def probe_streams(harness: Harness, models: Sequence[str]) -> List[str]:
-    """Report one line per model; models in NO_STREAMING are noted, not failed."""
+def probe_streams(
+    harness: Harness,
+    models: Sequence[str],
+    no_streaming: Sequence[str] = (),
+) -> List[str]:
+    """Report one line per model; known no-stream models are noted, not failed."""
     with ThreadPoolExecutor(len(models)) as pool:
         verdicts = list(pool.map(harness.probe_stream, models))
-    return [
-        f"stream: {model:32} {verdict}"
-        + (" (disableStreaming)" if model in NO_STREAMING else "" if verdict == "ok" else "  <- FAIL")
-        for model, verdict in zip(models, verdicts)
-    ]
+    lines = []
+    for model, verdict in zip(models, verdicts):
+        if model in no_streaming:
+            note = " (disableStreaming)"
+        elif verdict == "ok":
+            note = ""
+        elif verdict.startswith("unsupported"):
+            note = "  <- unsupported"
+        else:
+            note = "  <- FAIL"
+        lines.append(f"stream: {model:32} {verdict}{note}")
+    return lines
 
 
 def _converse_with_case_state(
@@ -679,117 +454,68 @@ def _converse_with_case_state(
         )
 
 
-def _env_value(name: str, paths: Sequence[Path]) -> str:
-    """Read a secret from the environment or a local env file."""
-    value = os.environ.get(name, "").strip()
-    if value:
-        return value
-    for path in paths:
-        if path.exists():
-            value = load_env(path).get(name, "").strip()
-            if value:
-                return value
-    return ""
+def summarize(paths: Sequence[Path]) -> None:
+    reporting.summarize(paths)
 
 
-def _provider_credentials(args: argparse.Namespace) -> tuple[str, str]:
-    """Return the base URL and API key for the selected eval provider."""
-    if getattr(args, "provider", "voyager") == "opencode-go":
-        env_name = args.api_key_env or "OPENCODE_GO_API_KEY"
-        key = _env_value(env_name, (MCP_ENV_FILE, ENV_FILE))
-        if not key:
-            raise ValueError(
-                f"{env_name} is not set in the environment, {MCP_ENV_FILE}, or "
-                f"{ENV_FILE}. Add it to one of those files before running with "
-                "--provider opencode-go."
-            )
-        return (args.base_url or OPENCODE_GO_BASE_URL), key
-    key = _env_value("VOYAGER_API_KEY", (ENV_FILE,))
-    if not key:
-        raise ValueError(
-            f"VOYAGER_API_KEY is not set in the environment or {ENV_FILE}. "
-            "Add it to one of those before running the Voyager eval."
-        )
-    base_url = getattr(args, "base_url", None) or _env_value(
-        "VOYAGER_BASE_URL", (ENV_FILE,)
-    )
-    if not base_url:
-        raise ValueError(
-            f"VOYAGER_BASE_URL is not set in the environment or {ENV_FILE}. "
-            "Add it to one of those, or pass --base-url, before running the "
-            "Voyager eval."
-        )
-    return base_url, key
-
-
-def _selected_models(args: argparse.Namespace) -> List[str]:
-    """Resolve the routine model by default and fail on catalog drift.
-
-    Explicit --models IDs are sent as given, matching the old manual
-    selection path. Only the routine default is checked against the
-    LibreChat catalog, so a typo cannot silently fall back to another model.
-    """
-    explicit = bool(args.models)
-    if getattr(args, "provider", "voyager") == "opencode-go":
-        models = (
-            [model.strip() for model in args.models]
-            if explicit
-            else [OPENCODE_GO_DEFAULT_MODEL]
-        )
-    elif args.all_models:
-        models = list(MODELS)
-    elif explicit:
-        models = [model.strip() for model in args.models]
-    else:
-        models = list(DEFAULT_MODELS)
-    if not models:
-        raise ValueError(
-            "No Voyager models are configured in apps/librechat/librechat.yaml"
-        )
-    if any(not model for model in models):
-        raise ValueError("Model IDs must be non-empty strings")
-    if (
-        not explicit
-        and not args.all_models
-        and getattr(args, "provider", "voyager") == "voyager"
-    ):
-        unknown = [model for model in models if model not in MODELS]
-        if unknown:
-            raise ValueError(
-                f"Default model(s) {unknown!r} are not in the LibreChat ASU Voyager "
-                f"catalog {MODELS!r}. Update apps/librechat/librechat.yaml. No "
-                "fallback model is selected."
-            )
-    return models
+def rescore(paths: Sequence[Path]) -> None:
+    reporting.rescore(paths, build_cases)
 
 
 def run(args: argparse.Namespace) -> None:
     replay = HttpReplay(offline=args.offline)
     replay.install()
     clock = Clock(
-        datetime.fromisoformat(args.now) if getattr(args, "now", None) else replay.recorded_at
+        datetime.fromisoformat(args.now)
+        if getattr(args, "now", None)
+        else replay.recorded_at
     )
-    models = _selected_models(args)
+    provider_id, provider = resolve_provider(args)
+    models = select_models(args, provider_id)
     base_url, api_key = _provider_credentials(args)
-    provider = getattr(args, "provider", "voyager")
+    protocols = {
+        resolve_protocol(
+            provider_id,
+            provider,
+            model,
+            getattr(args, "protocol", None),
+        )
+        for model in models
+    }
+    if len(protocols) != 1:
+        raise ValueError(
+            "Selected models require different protocols "
+            f"({', '.join(sorted(protocols))}); run them separately or pass "
+            "--protocol only when every selected model supports it."
+        )
+    protocol = protocols.pop()
     reasoning_effort = getattr(args, "reasoning_effort", None)
-    cases = [c for c in build_cases(clock) if not args.cases or c.id in args.cases]
+    if reasoning_effort and protocol not in ("openai-chat", "openai-responses"):
+        raise ValueError(
+            f"--reasoning-effort is not supported by protocol {protocol!r}. "
+            "Remove it or select an OpenAI-compatible protocol."
+        )
+    cases = [case for case in build_cases(clock) if not args.cases or case.id in args.cases]
     if getattr(args, "now", None) and any("mixed" in case.tags for case in cases):
         raise ValueError(
             "Mixed cases use the recorded CelesTrak clock and the reviewed "
             "Sentinel-1C applicability window. Remove --now or exclude the mixed cases."
         )
-    if provider == "opencode-go":
-        user_agent = OPENCODE_GO_USER_AGENT
-        session_id = str(uuid.uuid4())
-    else:
-        user_agent = "tatc-ai-eval/1.0"
-        session_id = ""
+    user_agent = provider.get("user_agent") or "tatc-ai-eval/1.0"
+    session_id = str(uuid.uuid4()) if provider.get("session_header") else ""
+    no_streaming = {
+        entry["id"]
+        for entry in provider_models(provider_id)
+        if not entry.get("supports_streaming", True)
+    }
     harness = Harness(
         base_url,
         api_key,
         args.hide,
         clock,
+        provider_id=provider_id,
+        provider=provider,
+        protocol=protocol,
         request_timeout=args.request_timeout,
         conversation_timeout=args.conversation_timeout,
         user_agent=user_agent,
@@ -797,7 +523,7 @@ def run(args: argparse.Namespace) -> None:
         reasoning_effort=reasoning_effort,
     )
     try:
-        streams = probe_streams(harness, models)
+        streams = probe_streams(harness, models, no_streaming)
     except Exception:
         harness.close()
         raise
@@ -823,7 +549,7 @@ def run(args: argparse.Namespace) -> None:
     request_log = out.with_name(out.stem + "-requests.jsonl")
     lock = threading.Lock()
     print(
-        f"{len(jobs)} conversations, provider: {provider}, "
+        f"{len(jobs)} conversations, provider: {provider_id}, protocol: {protocol}, "
         f"reasoning effort: {reasoning_effort or 'provider default'}, "
         f"tools: {', '.join(harness.tool_names)}",
         flush=True,
@@ -832,7 +558,8 @@ def run(args: argparse.Namespace) -> None:
 
     def record_request(**row):
         entry = {
-            "provider": provider,
+            "provider": provider_id,
+            "protocol": protocol,
             "reasoning_effort": reasoning_effort,
             "model": row["model"],
             "case": row["case"],
@@ -854,9 +581,16 @@ def run(args: argparse.Namespace) -> None:
     def job(item):
         model, case, repeat = item
         started = time.time()
-        record = {"label": args.label, "provider": provider,
-                  "reasoning_effort": reasoning_effort, "model": model,
-                  "case": case.id, "tags": case.tags, "repeat": repeat}
+        record = {
+            "label": args.label,
+            "provider": provider_id,
+            "protocol": protocol,
+            "reasoning_effort": reasoning_effort,
+            "model": model,
+            "case": case.id,
+            "tags": case.tags,
+            "repeat": repeat,
+        }
         try:
             trace = _converse_with_case_state(harness, model, case, record_request)
             if trace.error_category:
@@ -888,7 +622,7 @@ def run(args: argparse.Namespace) -> None:
                         checker_exception=f"{type(exc).__name__}: {exc}",
                     )
                 else:
-                    record.update(_scored_fields(trace, checks))
+                    record.update(reporting.scored_fields(trace, checks))
             if args.save_traces:
                 record["trace"] = asdict(trace)
         except Exception as exc:  # infra failures are reported, not scored
@@ -906,7 +640,10 @@ def run(args: argparse.Namespace) -> None:
                 mark = "infra"
             else:
                 mark = "PASS" if record["passed"] else "fail"
-            print(f"{mark:5} {model:32} {case.id:15} r{repeat} {record['seconds']}s", flush=True)
+            print(
+                f"{mark:5} {model:32} {case.id:15} r{repeat} {record['seconds']}s",
+                flush=True,
+            )
 
     try:
         with ThreadPoolExecutor(args.workers) as pool:
@@ -918,100 +655,16 @@ def run(args: argparse.Namespace) -> None:
     print("\n" + "\n".join(streams))
 
 
-def _load(paths: Sequence[Path]) -> List[Dict[str, Any]]:
-    rows = []
-    for path in paths:
-        rows.extend(json.loads(line) for line in Path(path).read_text().splitlines() if line.strip())
-    return rows
-
-
-def _rate(rows: List[Dict[str, Any]], key: str = "passed") -> str:
-    scored = [r for r in rows if r["status"] == "ok"]
-    if not scored:
-        return "  -  "
-    return f"{100 * sum(bool(r[key]) for r in scored) / len(scored):3.0f}%"
-
-
-def summarize(paths: Sequence[Path]) -> None:
-    rows = _load(paths)
-    labels = sorted({r["label"] for r in rows})
-    cases = sorted({r["case"] for r in rows})
-    models = sorted({r["model"] for r in rows}, key=lambda m: (MODELS.index(m) if m in MODELS else 99, m))
-    by = defaultdict(list)
-    for r in rows:
-        by[(r["label"], r["model"], r["case"])].append(r)
-        by[(r["label"], r["model"], "*")].append(r)
-        by[(r["label"], "*", r["case"])].append(r)
-        by[(r["label"], "*", "*")].append(r)
-    for label in labels:
-        print(f"\n== {label}: pass rate by model and case")
-        print(f"{'model':34}" + "".join(f"{c[:12]:>13}" for c in cases) + f"{'all':>7}{'errs/run':>10}")
-        for model in models:
-            group = by[(label, model, "*")]
-            scored = [r for r in group if r["status"] == "ok"]
-            errors = sum(r["tool_errors"] for r in scored) / len(scored) if scored else 0
-            checker_errors = sum(1 for r in group if r["status"] == "checker_error")
-            infra = len(group) - len(scored) - checker_errors
-            line = f"{model[:33]:34}" + "".join(f"{_rate(by[(label, model, c)]):>13}" for c in cases)
-            note = f"  ({infra} infra)" if infra else ""
-            if checker_errors:
-                note += f"  ({checker_errors} checker error)"
-            print(line + f"{_rate(group):>7}{errors:>10.1f}" + note)
-        print(f"{'ALL':34}" + "".join(f"{_rate(by[(label, '*', c)]):>13}" for c in cases) + f"{_rate(by[(label, '*', '*')]):>7}")
-        print(f"result ID reported in reply: {_rate(by[(label, '*', '*')], 'reported_result_id').strip()}")
-    if len(labels) > 1:
-        print("\n== failed checks by label")
-        for label in labels:
-            counts = defaultdict(int)
-            for r in by[(label, "*", "*")]:
-                for name, ok in (r.get("checks") or {}).items():
-                    counts[name] += not ok
-            print(f"{label}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
-
-
-def rescore(paths: Sequence[Path]) -> None:
-    """Recheck saved traces with the current cases, rewriting the files."""
-    clock = Clock(HttpReplay(offline=True).recorded_at)
-    cases = {c.id: c for c in build_cases(clock)}
-    for path in paths:
-        rows = _load([path])
-        for row in rows:
-            if row["status"] not in ("ok", "checker_error") or row["case"] not in cases or "trace" not in row:
-                continue
-            raw = row["trace"]
-            trace = Trace(
-                prompt=raw["prompt"],
-                calls=[Call(**call) for call in raw["calls"]],
-                final=raw["final"],
-                turns=raw["turns"],
-                stop=raw["stop"],
-            )
-            try:
-                checks = cases[row["case"]].checks(trace, clock)
-            except Exception as exc:
-                row.pop("passed", None)
-                row.pop("checks", None)
-                row.update(
-                    status="checker_error",
-                    error_category="checker_error",
-                    checker_exception=f"{type(exc).__name__}: {exc}",
-                )
-                continue
-            row.pop("checker_exception", None)
-            row.pop("error_category", None)
-            row.update(_scored_fields(trace, checks))
-        Path(path).write_text("".join(json.dumps(r, default=str) + "\n" for r in rows))
-
-
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--label", default="run", help="name for this tool set in the results")
     model_selection = parser.add_mutually_exclusive_group()
     parser.add_argument(
         "--provider",
-        choices=("voyager", "opencode-go"),
-        default="voyager",
-        help="model provider; default ASU Voyager",
+        choices=PROVIDER_CHOICES,
+        help="model provider; no default. Falls back to EVAL_PROVIDER",
     )
     parser.add_argument(
         "--base-url",
@@ -1019,14 +672,27 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument(
         "--api-key-env",
-        help="environment variable holding the API key (default OPENCODE_GO_API_KEY)",
+        help="environment variable holding the API key when the provider needs an override",
     )
-    model_selection.add_argument("--models", nargs="+", help="model IDs, default deepseek-v4-1-flash or deepseek-v4.1-flash for OpenCode Go")
-    model_selection.add_argument("--all-models", action="store_true", help="run every Voyager model in LibreChat")
+    parser.add_argument(
+        "--protocol",
+        choices=SUPPORTED_PROTOCOLS,
+        help="override the wire protocol when the provider supports another one",
+    )
+    model_selection.add_argument(
+        "--models",
+        nargs="+",
+        help="explicit model IDs for the selected provider; no default",
+    )
+    model_selection.add_argument(
+        "--all-models",
+        action="store_true",
+        help="run every curated eval-capable model for the selected provider",
+    )
     parser.add_argument(
         "--reasoning-effort",
         choices=["low", "medium", "high", "max"],
-        help="optional reasoning effort sent to the provider",
+        help="optional reasoning effort sent to OpenAI-compatible protocols",
     )
     parser.add_argument("--cases", nargs="+", help="case IDs to run, default all")
     parser.add_argument(
@@ -1078,7 +744,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             rescore(args.compare)
         summarize(args.compare)
         return 0
-    run(args)
+    try:
+        run(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     return 0
 
 

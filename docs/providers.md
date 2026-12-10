@@ -30,7 +30,7 @@ Leave `VOYAGER_API_KEY` and `CREATEAI_API_KEY` as `replace-me`. ASU models stay 
 
 LibreChat encrypts each key and keeps it with your account, so other accounts cannot use it. LibreChat 0.8.7 shows "Your key will never expire" even when no key is saved. If no key is saved, sending a message shows "No key found".
 
-The model lists are short and chosen by hand. To offer another model, add it to the endpoint's `models` list and to `modelSpecs` in both LibreChat files, with `maxContextTokens` in the spec. For OpenAI, Anthropic, and Google, also add it to the `*_MODELS` settings in both compose files. Every ASU spec sets `maxContextTokens`, and a new model needs it too. LibreChat does not recognize the ASU model IDs, so it falls back to 32,000 tokens and keeps 5% in reserve; the TATC tool definitions alone are close to that, and a request with no room left for the user's message fails with `empty_messages`.
+The model lists are short and chosen by hand. To offer another model, add it once to the provider's model list in `config/models.json`, including its LibreChat modelSpec under the `ui` object; the renderer derives the LibreChat endpoint list, modelSpecs, and built-in model environment values from that catalog. For OpenAI, Anthropic, and Google, do not add separate `*_MODELS` settings: the startup renderer exports them. The renderer derives each spec preset's `endpoint`, `model`, and `maxContextTokens` from the provider endpoint, model ID, and `context_window`; it omits the context field when the window is null. Author other preset settings under `ui.model_spec.preset`, including explicit overrides when needed. ASU models need a `context_window`. LibreChat does not recognize the ASU model IDs, so it falls back to 32,000 tokens and keeps 5% in reserve; the TATC tool definitions alone are close to that, and a request with no room left for the user's message fails with `empty_messages`.
 
 OpenAI model specs set `useResponsesApi: true` because `/v1/chat/completions` rejects function tools on models that reason by default, such as GPT-6 Astra, GPT-6.1 Sol, and GPT-6 Luna.
 
@@ -45,7 +45,7 @@ OpenCode issues one Console key per workspace at [opencode.ai/console](https://o
 
 Add the key under **Settings**, **Data & Privacy**, **Provider API keys**, then choose a model from the matching group. A key with only a Go subscription fails on the credit endpoint with "Insufficient balance", and credits do not pay for the Go endpoint, so pick the group that matches the plan.
 
-Both groups offer GLM-5.3-Flash, DeepSeek V4.1 Flash, Kimi K3, and Qwen3.8 Flash, with the TATC tools. OpenCode asks every client for a stable `x-opencode-session`, and Go rejects requests without one. LibreChat fills it from the user and conversation IDs, so the endpoint config must keep both placeholders; title requests have no conversation ID and rely on the user ID. OpenCode Go is meant for coding-agent traffic and monitors for other use, so heavy research use may be limited.
+See `config/models.json` for the models in both OpenCode groups. OpenCode asks every client for a stable `x-opencode-session`, and Go rejects requests without one. LibreChat fills it from the user and conversation IDs. Title requests have no conversation ID and rely on the user ID. OpenCode Go is meant for coding-agent traffic and monitors for other use, so heavy research use may be limited.
 
 ## Use a ChatGPT plan
 

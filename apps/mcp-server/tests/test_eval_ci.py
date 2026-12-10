@@ -527,6 +527,8 @@ def test_the_runner_builds_the_recorded_eval_command(tmp_path, monkeypatch):
     assert returncode == 0
     command = recorded["command"]
     assert command[:3] == [sys.executable, "-m", "eval.run_eval"]
+    assert command[command.index("--provider") + 1] == "voyager"
+    assert command[command.index("--models") + 1] == "deepseek-v4-1-flash"
     cases = command[command.index("--cases") + 1 : command.index("--offline")]
     assert cases == ["fetch_gaps"]
     assert "--offline" in command
