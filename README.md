@@ -132,9 +132,8 @@ docker build -f apps/mcp-server/Dockerfile . -t ghcr.io/code-lab-org/tatc-ai-mcp
 
 Every pull request reports two checks:
 
-- The `test` job always checks whitespace; server, LibreChat config, or
-  test-workflow changes also get ruff, pytest, and the model-surface snapshot,
-  while docs, workflow, eval, and merge-script changes run the guardrails.
+- The `test` job always checks whitespace and selects the relevant MCP,
+  viewer, and repository guardrail tests.
 - The `scoped-eval` job runs at most three affected model cases when the
   model-facing snapshot changes; fork PRs skip it and a maintainer runs it
   before merge.
@@ -145,10 +144,11 @@ MCP server requirements:
 ```bash
 python3.13 -m venv apps/mcp-server/.venv
 apps/mcp-server/.venv/bin/python -m pip install -r apps/mcp-server/requirements.txt pytest pyyaml
-apps/mcp-server/.venv/bin/python -m pytest apps/mcp-server/tests
+apps/mcp-server/.venv/bin/python -m pytest
 ```
 
-The [coverage explorer guide](docs/coverage-explorer.md#local-verification) has
+Use `python -m pytest tests` for just the repository guardrails (needs pytest
+and PyYAML). The [coverage explorer guide](docs/coverage-explorer.md#local-verification) has
 the viewer test command.
 
 The full 25-case eval is a manual command, not a PR check; it becomes the
