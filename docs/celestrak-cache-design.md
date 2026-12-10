@@ -1,79 +1,45 @@
-# CelesTrak caching design
+# CelesTrak cache
 
-Design decisions for [issue #59](https://github.com/code-lab-org/tatc-ai/issues/59).
-The client implements these decisions with a persistent SQLite cache. Automated regression tests exercise the public client functions.
+Persistent SQLite caching and cooldown recovery for CelesTrak requests, originally designed for [issue #59](https://github.com/code-lab-org/tatc-ai/issues/59) and implemented in `apps/mcp-server/src/clients/celestrak_cache.py` and `apps/mcp-server/src/clients/celestrak_client.py`.
 
-## Agreed behavior
+## Current behavior
 
-- Cache GP orbital data and SATCAT satellite-name searches, with separate expiry rules.
-- Persist the cache across server restarts and container replacement.
-- When GP data expires, require a successful refresh before using it for a new calculation. Report a refresh failure explicitly. Unexpired entries remain usable.
-- Unexpired cached results remain usable while upstream requests are paused.
-- A recognized temporary rate-limit block starts a two-hour system-wide lock. After the lock, downloads become eligible again.
-- Service failures, including HTTP 5xx responses, timeouts, connection failures, and unusable upstream responses, start a ten-minute system-wide lock. This cooldown does not make individual HTTP requests wait ten minutes. Keep short HTTP request timeouts.
-- Use a ten-second connection timeout and thirty-second read-inactivity timeout for both GP and SATCAT requests. These are initial engineering settings, not CelesTrak requirements or strict total download deadlines.
-- Report non-200 responses through an explanatory app error and diagnostic server logs. During a lock, report the saved reason and retry eligibility time without making another upstream request.
-- Contacting CelesTrak is deferred. This change does not add automatic external incident reports or require a contact workflow.
-- Cap MCP container logs at approximately 30 MB per container using Docker rotation, with three files of approximately 10 MB each. Apply the limit in development and deployment. Retention depends on log volume, and container replacement may remove logs sooner.
-- After a temporary rate-limit lock expires, allow one upstream request only when someone needs uncached data. Do not poll in the background. Another recognized temporary rate limit starts a fresh two-hour lock.
-- Cache valid SATCAT satellite-name search responses, including valid no-match results, for 12 hours. Cache GP responses for two hours.
-- If the persistent cache is unavailable, stop downloads and explain the storage failure in the app instead of bypassing the cache.
-- Limit cached response data to approximately 50 MB, separately from the log limit. Remove expired entries first. If the cache remains full, report the capacity issue instead of evicting unexpired responses and downloading them again later.
-- Other request failures are reported to the researcher through the app and stop the current lookup. Do not add a blanket two-hour suppression of each failed query or automatic retries after these HTTP failures. Local argument corrections and successful no-match follow-up searches remain distinct from retries after an upstream HTTP failure.
-- Automated regression tests are part of the implementation deliverable and should be added to the repository alongside the existing MCP server tests. The detailed cases below describe the proposed scope.
+- **Separate expiry rules.** Valid GP orbital responses are cached for 2 hours (7,200 seconds). Valid SATCAT satellite-name search responses, including legitimate HTTP 200 no-match responses, are cached for 12 hours (43,200 seconds). When GP data expires, the client requires a successful refresh before using it in a new calculation and reports refresh failures explicitly. Unexpired cached entries remain usable while upstream downloads are paused or capacity is full.
+- **Persistent SQLite storage.** The cache lives at `CELESTRAK_CACHE_PATH`, defaulting to `~/.cache/tatc-ai/celestrak.sqlite3` for native Python runs. Both Compose files mount a dedicated `mcp-server-celestrak` volume and set `CELESTRAK_CACHE_PATH=/data/celestrak/cache.sqlite3`, so the cache persists across server restarts and container replacement. Because native Python does not load the root `.env` file, set `CELESTRAK_CACHE_PATH` in the process environment when running outside Compose.
+- **Cache keys.** Each key is a SHA-256 hash of the endpoint URL and sorted upstream query parameters. Search ranking and output result limits stay outside cached raw responses, so changing a search limit does not trigger another download.
+- **Concurrency and locking.** Fresh cache reads use a read-only SQLite connection without waiting for the network lock; `cache_hit` activity updates are best effort when SQLite is busy so diagnostics do not delay usable data. Upstream fetches serialize through a shared file lock (`<cache-path>.lock` via `fcntl.flock`) across threads and processes using the same cache path, preventing duplicate fetches on simultaneous misses or recovery attempts. This protects one application's shared store; it does not coordinate independent caches on other machines sharing a public IP.
+- **Fail-closed storage handling.** If the persistent cache is unavailable or holds invalid data, the client stops upstream downloads and reports the storage failure instead of bypassing the cache.
 
-## Recovery behavior
+## Limits, cooldowns, and recovery
 
-Temporary rate-limit blocks use automatic cooldown recovery rather than indefinite operator-controlled suspension. Report failures through the app and diagnostic server logs. Automatic maintainer email is outside the agreed scope.
+- **Cache capacity.** Cached response bodies are capped at 50 MiB total, and individual response downloads are capped at 50 MiB (`PRAGMA max_page_count=15000` and `PRAGMA journal_mode=DELETE` apply additional SQLite page, index, and journal overhead, so 50 MiB is not an exact total disk-space cap). Before fetching, the client deletes expired responses and expired capacity-failure records. If the cache is still full or a downloaded response cannot fit, it reports the capacity error instead of evicting unexpired responses and records a suppression entry for that query until the earliest cached entry expires, while allowing smaller unrelated responses to fit. At most 1,024 capacity-failure records are kept; if that table is full, new misses fail closed until records expire while existing cached responses remain usable.
+- **HTTP timeouts and redirects.** Both GP and SATCAT fetches use a 10-second connect timeout and a 30-second read-inactivity timeout with redirects disabled (`allow_redirects=False`). After a failure, the client does not follow redirects or continue alternate-query fallbacks.
+- **Two-hour temporary rate-limit lock.** HTTP 429 responses and CelesTrak's explicit temporary-rate-limit HTTP 403 messages start a 2-hour (7,200-second) system-wide cooldown across all CelesTrak endpoints. Not every HTTP 403 is classified as a temporary rate limit; other 403 responses return an access-denied error with no service-wide pause.
+- **Ten-minute service-failure lock.** HTTP 5xx responses, network timeouts, connection failures, oversized responses, and unusable HTTP 200 bodies start a 10-minute (600-second) system-wide cooldown. This cooldown does not make individual HTTP requests wait 10 minutes. Legitimate HTTP 200 no-data responses (such as no SATCAT match) remain distinct from unusable responses; an unavailable satellite is not evidence of an outage.
+- **Other non-200 HTTP failures.** Statuses such as 3xx redirects, 400, 401, 404, and non-rate-limit 403 stop the current lookup and report the error with no service-wide pause and no automatic retry. Local argument corrections and valid no-match follow-up searches remain distinct from upstream HTTP failure retries. Existing tools accept identifiers and search terms, not arbitrary CelesTrak URLs, so a model cannot repair a broken endpoint through tool inputs.
+- **Recovery without background polling.** Cooldown eligibility is persisted in SQLite separately from cached response expiry. A shorter outage cooldown never shortens an active 2-hour rate-limit lock. After a lock expires, the next needed uncached request acts as the single serialized recovery attempt; there is no background polling. Another recognized temporary rate limit starts a fresh 2-hour lock, and another outage starts a fresh 10-minute lock.
 
-The user chose a ten-minute lock for outages and other service failures because a two-hour outage pause would unnecessarily delay recovery. Persist cooldown eligibility separately from cached response expiry. Serve unexpired cached results during either lock. After a lock expires, the next needed upstream request is the recovery attempt; do not schedule background polling. Another outage starts a new ten-minute lock, while a recognized temporary rate limit starts a two-hour lock. A shorter outage cooldown must not shorten an active rate-limit lock.
+## App reporting and log retention
 
-The [CelesTrak usage policy](https://celestrak.org/usage-policy.php) states that GP data updates every two hours and SATCAT updates manually once or twice daily. It requires machine clients to stop querying after any non-200 response and report it to a human. The [GP FAQ, under "How can I avoid getting blocked?"](https://celestrak.org/NORAD/documentation/gp-data-formats.php) explicitly states that temporary blocks are removed within two hours after the offending process stops. Its linked [403 example](https://celestrak.org/images/403-example.png) likewise describes restoration after excessive downloads cease for two hours. This supports the proposed two-hour lock for recognized temporary rate-limit blocks, but does not establish recovery timing for firewall blocks or other errors.
+- **App errors.** Each upstream failure returns a structured error message explaining the HTTP status (when available), a safe summary of the cause, whether downloads are paused, and the UTC retry eligibility time when paused. During an active lock, uncached lookups return the saved pause reason and retry time without sending another upstream request. Automatic maintainer email and automatic contact with CelesTrak are out of scope.
+- **Server diagnostics.** Diagnostics go to MCP container stderr. The client records at most 64 recent activity records in SQLite (timestamp, event type, and shortened query hash) and logs an upstream failure once with UTC time, URL, bounded parameters, status, `Content-Type` and `Retry-After` headers, a bounded and redacted response-body excerpt, and the latest 12 activity records. Repeated requests served from the saved lock state return the app error without repeating the full diagnostic log. Successful recovery after a pause is logged once. Invalid HTTP 200 bodies and raw validation values are omitted from both app errors and logs.
+- **Docker log rotation.** Both `docker-compose.dev.yml` and `docker-compose.deploy.yml` configure the MCP service with the `json-file` logging driver capped at three files of 10 MB each (`max-size: "10m"`, `max-file: "3"`, about 30 MB per container), overriding Docker's unlimited default documented in the [Docker JSON logging documentation](https://docs.docker.com/engine/logging/drivers/json-file/). This cap covers all MCP container output, does not guarantee a fixed number of retained days, and container replacement can clear logs sooner. There is no second application-managed log archive.
 
-## Implementation details
+## Operational and scientific constraints
 
-- Persist the lock separately from response entries, and check it across all application CelesTrak requests. Coordinate concurrent requests so recovery and identical cache misses do not produce duplicate fetches.
-- Recognize HTTP 429 and CelesTrak's explicit temporary-rate-limit HTTP 403 messages; do not classify every 403 as a temporary rate limit. Recognized temporary rate limits start the two-hour lock; other 403s return an error without a pause.
-- Distinguish local validation errors and successful no-match responses from actual upstream non-200 responses. Existing tools accept identifiers and search terms, not arbitrary CelesTrak URLs, so an LLM cannot repair a broken server endpoint through its inputs.
-- Use SQLite at `CELESTRAK_CACHE_PATH`, defaulting to `~/.cache/tatc-ai/celestrak.sqlite3` for native runs. Compose mounts a dedicated volume and sets the cache path to `/data/celestrak/cache.sqlite3`; the root `.env` configures Compose and is not loaded by native Python, so set `CELESTRAK_CACHE_PATH` in the process environment for native runs. Hash the endpoint and sorted upstream query parameters for cache keys. Keep ranking and output limits outside the cached raw responses, so changing a search result limit does not repeat a download.
-- Serialize upstream fetches with a file lock shared across threads and processes that use the same cache path. This protects one application's shared store; it does not coordinate independent caches on different machines sharing a public IP.
-- Read fresh cached responses without waiting for that network lock. Cache-hit activity updates are best effort if SQLite is busy, so diagnostics do not delay usable cached data.
-- Bound cached response bodies to 50 MiB in total and bound individual response downloads. SQLite has additional bounded page/index/journal overhead, so the response-data budget is not an exact total disk-space cap.
-- If a downloaded response cannot fit, suppress another download of that same query until existing data expires, while allowing smaller unrelated responses to fit. Keep at most 1,024 such capacity-failure records; when that metadata is full, new misses fail closed until records expire. Cached responses remain usable.
-- Distinguish unusable upstream responses from legitimate HTTP 200 no-data responses. An unavailable satellite is not by itself evidence of a provider outage.
-- Exercise the public client functions using the regression cases below.
-- Suppress repeated diagnostic log entries as described below.
+- **Process and volume layout.** The MCP service runs one Python process that executes synchronous tools in worker threads, so concurrent calls can reach the cache. Deployment mounts separate volumes for OAuth state (`/data/fastmcp`) and the CelesTrak cache (`/data/celestrak`). The CelesTrak client owns all direct CelesTrak HTTP requests in the application.
+- **Timeout semantics.** Request timeouts govern only the network fetch, not subsequent TAT-C calculations. As documented in the [Requests timeout documentation](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts), the read timeout measures inactivity between received bytes rather than a strict total download deadline. The 10-second connect and 30-second read settings are engineering choices, not CelesTrak requirements.
+- **Cache age versus element epoch.** Keep cache age since retrieval distinct from orbital element epoch. A freshly retrieved GP record can still carry older orbital elements, so existing OMM freshness and scientific validation remain required.
+- **CelesTrak policy and blocking rules.** The [CelesTrak usage policy](https://celestrak.org/usage-policy.php) states that GP data updates every 2 hours, SATCAT updates manually once or twice daily, and machine clients must stop querying after any non-200 response and report the failure to a human (not automatically submit each incident to CelesTrak). The [GP documentation FAQ](https://celestrak.org/NORAD/documentation/gp-data-formats.php) explains that temporary rate-limit blocks return a custom HTTP 403 message and clear within 2 hours after offending traffic stops, as shown in its linked [403 example](https://celestrak.org/images/403-example.png). It also warns that repeated 403, 301, and 404 responses can trigger a firewall block requiring manual review, and recommends contacting CelesTrak with an error screenshot and affected IP only if a block remains unexplained. The 2-hour temporary block recovery window is separate from the 2-hour GP data update cadence, and other processes sharing the same public IP can keep offending traffic active while this application is paused.
 
-## Established constraints
+## Verification
 
-The configured MCP service runs one Python process and handles synchronous tools in worker threads. Concurrent calls can reach the cache. The deployment mounts separate OAuth and CelesTrak cache volumes. The client owns the application's direct CelesTrak HTTP calls.
+Run the offline client and cache regression tests from the repository root using the server Python environment (no live CelesTrak requests are made; tests use mocked HTTP responses and a controllable clock):
 
-HTTP request timeouts govern the network fetch, not subsequent TAT-C calculations. Requests supports separate connection and read timeouts; its read timeout measures inactivity between received bytes, not a deadline for the whole download. These values do not establish a strict total wall-clock deadline. See [Requests timeout documentation](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts).
+```bash
+apps/mcp-server/.venv/bin/python -m pytest \
+  apps/mcp-server/tests/clients/test_celestrak_cache.py \
+  apps/mcp-server/tests/clients/test_celestrak_client.py
+```
 
-Preserve the distinction between cache age since retrieval and the epoch of the orbital elements. A recently retrieved record may still contain older elements, and existing scientific validation remains necessary.
-
-The [GP documentation FAQ](https://celestrak.org/NORAD/documentation/gp-data-formats.php) says rate-limit blocks include a custom HTTP 403 response explaining the cause. It warns that repeated 403, 301, and 404 responses can lead to a firewall block requiring CelesTrak's manual review. Temporary rate-limit blocks have documented two-hour recovery after excessive requests stop. This recovery period is separate from the two-hour GP data update interval. Other processes sharing the public IP can keep the offending traffic active even while this application is paused.
-
-## Agreed app reporting
-
-For each non-200 response, return a structured tool error that lets the chat explain the HTTP status, a safe summary of the cause, whether downloads are paused, and the retry eligibility time when known. Record diagnostic details in server logs. During a rate-limit lock, serve unexpired cached results or return the saved pause reason without sending another request. Do not follow redirects or continue alternate-query fallbacks after the error. Automatic maintainer email and automatic contact with CelesTrak are not agreed requirements.
-
-CelesTrak's requirement is to report the failure to a human for investigation, not to send each incident to CelesTrak. Its GP FAQ suggests contacting CelesTrak when a block remains unexplained and supplying a screenshot of the error, including the affected IP address. Such escalation is distinct from the app's routine error reporting. No automatic external reporting is needed for the agreed app-and-log behavior.
-
-For diagnosis, retain the failed URL and parameters, HTTP status, relevant response headers, a bounded response-body excerpt, UTC failure time, and recent request/cache history. These distinguish an incorrect URL, repeated downloads, a provider outage, and a possible IP block.
-
-Keep at most 64 recent activity records in SQLite, containing event times, event types, and shortened query hashes. Include the latest 12 records in a failure's diagnostic log rather than writing a log line for every cached lookup. Record successful recovery once. Omit invalid HTTP 200 bodies and raw validation values from app errors and logs.
-
-## Agreed log retention
-
-Both Compose definitions explicitly configure the MCP service's JSON logging driver and rotation limits, overriding the Docker host's logging defaults for this service.
-
-The user accepted the approximately 30 MB cap. Send diagnostics to the MCP container's standard error and explicitly configure Docker log rotation for that service in both Compose files. Keep at most three files of approximately 10 MB each, for approximately 30 MB of MCP logs per container, deleting the oldest automatically. This limit covers all MCP container output, not only CelesTrak diagnostics. It does not guarantee a number of retained days, and container replacement may remove logs sooner. Do not add a second application-managed log archive.
-
-Record the upstream failure and lock start once, then recovery or a new failure when an actual upstream request occurs. Repeated requests served from the saved lock state should still receive an app explanation without repeating the full diagnostic log entry. Bound response excerpts and omit credentials and unrelated request content.
-
-The [Docker JSON logging documentation](https://docs.docker.com/engine/logging/drivers/json-file/) documents the unlimited default and the `max-size` and `max-file` rotation controls.
-
-## Developer verification
-
-Add automated regression tests during implementation and run them before submitting the change. They do not add researcher actions or runtime confirmation prompts. Exercise the existing public GP-fetch and SATCAT-search functions with controlled HTTP responses and a controllable clock. Cover cache reuse and expiry, one fetch for simultaneous identical requests, persistence across a fresh interpreter, the two-hour temporary-rate-limit lock, the ten-minute service-failure lock, concurrent recovery, unavailable or full storage, and the agreed reporting behavior. Advancing the test clock avoids waiting for actual cooldowns or making live requests to CelesTrak.
+These tests cover cache reuse and expiry, single fetch across concurrent identical requests, persistence across a fresh Python interpreter, the 2-hour temporary-rate-limit lock and 10-minute service-failure lock, concurrent recovery, unavailable or full cache handling, secret and invalid-body omission, and app/log reporting.

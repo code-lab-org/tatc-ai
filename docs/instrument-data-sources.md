@@ -55,7 +55,7 @@ Do not derive one geometry family from another. For example, the Sentinel-2 inst
 
 ## TAT-C geometry and compatibility
 
-Source authority, successful number extraction, and compatibility with the coverage model are separate checks. The current resolver uses OSCAR's HTML capabilities search for name lookup, its JSON API for record identity and platform associations, and HTML instrument tables for specifications. `server.py` passes the specification dictionary to the geometry parser, but not OSCAR type or classification (`apps/mcp-server/src/oscar_client.py:1-28, 310-364`, `apps/mcp-server/src/server.py:516-521`). The geometry path then creates one TAT-C `Instrument` per satellite and uses one shared input angle or swath (`apps/mcp-server/src/generic_coverage.py:211-235, 237`).
+Source authority, successful number extraction, and compatibility with the coverage model are separate checks. The current resolver uses OSCAR's HTML capabilities search for name lookup, its JSON API for record identity and platform associations, and HTML instrument tables for specifications. The catalog tool passes the specification dictionary to the geometry parser, but not OSCAR type or classification (`apps/mcp-server/src/clients/oscar_client.py`, `apps/mcp-server/src/tools/catalog.py`). The geometry path then creates one TAT-C `Instrument` per satellite and uses one shared input angle or swath (`apps/mcp-server/src/coverage/generic_coverage.py`).
 
 The four source-checked sensors show why one extracted width cannot define a common geometry:
 

@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const C = require("cesium");
 const root = path.resolve(__dirname, "../../../..");
 const cases = JSON.parse(execFileSync(process.env.TATC_PYTHON || "python3", ["-c",
-  "import json; from tests.polar_fixtures import polar_cases; print(json.dumps(polar_cases()))"], {
+  "import json; from tests.helpers.polar_fixtures import polar_cases; print(json.dumps(polar_cases()))"], {
     cwd: root, env: {...process.env, PYTHONPATH: path.join(root,"apps/mcp-server")},
     encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
 }));
@@ -43,7 +43,7 @@ for (const fixture of cases) test(`native ${fixture.name} triangulates without p
 
 test("native pole-to-pole dissolved ground track tessellates in bounded patches", () => {
   const fixture = JSON.parse(execFileSync(process.env.TATC_PYTHON || "python3", ["-c",
-    "import json; from tests.polar_fixtures import polar_dissolve_case; print(json.dumps(polar_dissolve_case()))"], {
+    "import json; from tests.helpers.polar_fixtures import polar_dissolve_case; print(json.dumps(polar_dissolve_case()))"], {
     cwd: root, env: {...process.env, PYTHONPATH: path.join(root, "apps/mcp-server")},
     encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
   }));

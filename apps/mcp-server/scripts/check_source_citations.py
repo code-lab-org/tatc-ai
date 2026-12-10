@@ -19,10 +19,10 @@ from typing import Any, Dict, List, Sequence
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src import source_library  # noqa: E402
-from src.conical_config import SCHEMA_VERSION as CONICAL_SCHEMA_VERSION  # noqa: E402
-from src.pointed_config import SCHEMA_VERSION as POINTED_SCHEMA_VERSION  # noqa: E402
-from src.source_library import (  # noqa: E402
+from src.instruments import source_library  # noqa: E402
+from src.instruments.conical_config import SCHEMA_VERSION as CONICAL_SCHEMA_VERSION  # noqa: E402
+from src.instruments.pointed_config import SCHEMA_VERSION as POINTED_SCHEMA_VERSION  # noqa: E402
+from src.instruments.source_library import (  # noqa: E402
     SourceClaim,
     load_source_library,
     parse_reference,

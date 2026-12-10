@@ -48,18 +48,16 @@ jobs:
             'apps/librechat/tests' 'config/providers.json' 'config/models.json' \
             'docker-compose.dev.yml' 'docker-compose.deploy.yml' 'pytest.ini' \
             '.github/workflows/test-mcp-server.yml'
-          select_suite run_ui 'apps/librechat/assets/tatc-workspace.js' 'apps/mcp-server/tests/ui' 'apps/mcp-server/tests/polar_fixtures.py' \
-            'apps/mcp-server/src/coverage_view.*' 'apps/mcp-server/src/coverage_launch.*' \
-            'apps/mcp-server/src/coverage-scenario.json' 'apps/mcp-server/src/research_view.js' \
-            'apps/mcp-server/src/scene_data.js' 'apps/mcp-server/src/cesium_geometry.py' \
-            'apps/mcp-server/src/ground_track_view.py' 'apps/mcp-server/src/research_data.py' \
-            'apps/mcp-server/src/coverage_analysis.py' 'apps/mcp-server/src/coverage_core.py' \
-            'apps/mcp-server/src/tatc_integration.py' 'apps/mcp-server/src/conical_accounting.py' \
-            'apps/mcp-server/src/applicability.py' 'apps/mcp-server/src/conical_config.py' \
-            'apps/mcp-server/src/pointed_config.py' 'apps/mcp-server/src/source_library.py' \
-            'apps/mcp-server/src/validation.py' 'apps/mcp-server/src/server.py' \
-            'apps/mcp-server/viewer-assets' 'apps/mcp-server/requirements.txt' \
-            '.github/workflows/test-mcp-server.yml'
+          select_suite run_ui 'apps/librechat/assets/tatc-workspace.js' 'apps/mcp-server/tests/ui' 'apps/mcp-server/tests/helpers/polar_fixtures.py' \
+            'apps/mcp-server/src/visualization' 'apps/mcp-server/src/coverage/coverage_analysis.py' \
+            'apps/mcp-server/src/coverage/coverage_core.py' \
+            'apps/mcp-server/src/coverage/tatc_integration.py' 'apps/mcp-server/src/studies/accounting.py' \
+            'apps/mcp-server/src/instruments/applicability.py' \
+            'apps/mcp-server/src/instruments/conical_config.py' 'apps/mcp-server/src/instruments/pointed_config.py' \
+            'apps/mcp-server/src/instruments/source_library.py' \
+            'apps/mcp-server/src/utils/validation.py' \
+            'apps/mcp-server/src/tools/visualization.py' 'apps/mcp-server/viewer-assets' \
+            'apps/mcp-server/requirements.txt' '.github/workflows/test-mcp-server.yml'
 
       - name: Set up Python 3.13
         if: steps.scope.outputs.run_tests == 'true' || steps.scope.outputs.run_guardrails == 'true' || steps.scope.outputs.run_librechat == 'true' || steps.scope.outputs.run_ui == 'true'
@@ -103,7 +101,7 @@ jobs:
 
       - name: Check viewer package versions
         if: steps.scope.outputs.run_ui == 'true' && steps.scope.outputs.run_tests != 'true'
-        run: python -m pytest apps/mcp-server/tests/test_cesium_version.py
+        run: python -m pytest apps/mcp-server/tests/visualization/test_cesium_version.py
 
       - name: Install viewer test dependencies
         if: steps.scope.outputs.run_ui == 'true'
