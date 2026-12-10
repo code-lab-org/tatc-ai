@@ -7,7 +7,7 @@ an explicit applicability assumption when the current window is outside them.
 
 Run with the server environment:
 
-    apps/mcp-server/.venv312/bin/python examples/mixed_study.py \
+    apps/mcp-server/.venv/bin/python examples/mixed_study.py \
         --base-url http://localhost:8000/mcp
 """
 
@@ -105,6 +105,11 @@ async def run(base_url: str, hours: int, grid: int) -> None:
             )
         print(f"Completeness: {proposal['completeness_status']}")
         print(f"Setup revision: {proposal['setup_revision']}")
+        warnings = proposal.get("warnings") or []
+        if warnings:
+            print("Proposal warnings:")
+            for warning in warnings:
+                print(f"  - {warning}")
 
         summary = await call(
             client,
@@ -150,7 +155,8 @@ async def run(base_url: str, hours: int, grid: int) -> None:
         print("\nExport file:")
         print(f"  {link['file_name']}")
         print(f"  {link['download_url']}")
-        print("Save it before the result expires.")
+        print(f"  Expires at: {link['expires_at_utc']}")
+        print("Download it before the export link expires.")
 
 
 def main() -> None:

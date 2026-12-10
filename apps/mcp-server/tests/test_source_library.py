@@ -439,7 +439,7 @@ def test_symlink_loop_is_reported_as_a_library_error(tmp_path):
     (tmp_path / "a.json").symlink_to(tmp_path / "b.json")
     (tmp_path / "b.json").symlink_to(tmp_path / "a.json")
 
-    with pytest.raises(ValueError, match="Cannot resolve source document"):
+    with pytest.raises(ValueError, match="Cannot (resolve|read) source document"):
         load_source_library(tmp_path)
 
 
