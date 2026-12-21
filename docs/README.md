@@ -2,26 +2,23 @@
 
 ## Start and operate
 
-- Run a mixed-instrument study in LibreChat and export the results. [Chat quickstart](quickstart-chat.md)
-- Connect an MCP client directly to the standalone server. [MCP quickstart](quickstart-mcp.md)
-- Choose and configure a model provider. [Model providers](providers.md)
-- Set up or maintain a hosted stack. [Deployment](deployment.md)
+- [Chat quickstart](quickstart-chat.md): run a mixed-instrument study in LibreChat and export the results.
+- [MCP quickstart](quickstart-mcp.md): connect an MCP client directly to the standalone server.
+- [Model providers](providers.md): configure API keys, OpenCode, or the local ChatGPT plan.
+- [Deployment](deployment.md): self-host the stack or configure the EC2 deployment.
 
 ## Use tools and interpret results
 
-- Look up tool inputs, outputs, and study workflows. [MCP tools](tools.md)
-- Open the Study pane, use the map, and rerun a study. [Coverage explorer](coverage-explorer.md)
-- Interpret access, coverage, and revisit results. [Methods and limitations](methods-and-limitations.md)
+- [MCP tools](tools.md): look up tool inputs, outputs, and study workflows.
+- [Coverage explorer](coverage-explorer.md): open the Study pane, use the map, and rerun a study.
+- [Methods and limitations](methods-and-limitations.md): what a study calculates, orbit and storage limits, and what is not modeled.
 
 ## Test and develop
 
-- Run model evals and understand the scoped CI gate. [Tool-calling evaluation](evaluation.md)
-- Understand cache expiry, cooldowns, and recovery. [CelesTrak cache](celestrak-cache-design.md)
-- Check what the server computes and what the Study pane displays. [Visualization capabilities and gaps](tatc-visualization-gaps.md)
+- [Tool-calling evaluation](evaluation.md): run model evals and understand the scoped CI gate.
+- [Instrument data](../apps/mcp-server/data/README.md): reviewed configuration registry, source citations, and revision rules.
 
-## Background designs and notebooks
+## Notebooks
 
-- Read the original research on public catalogs, mission documents, and parser behavior. [Instrument data sources](instrument-data-sources.md)
-- Read the original design for mixed-instrument geometric access. [Mixed-instrument specification](mixed-instrument-spec.md)
-- Read the original snow study prompt. The notebook contains prose. [Snow study brief](snow_study.ipynb)
-- Explore standalone TAT-C examples. They require Jupyter, TAT-C, Matplotlib, and Cartopy. The examples have yet to be verified on the current server dependencies. [General TAT-C examples](general_examples.ipynb)
+- [Snow study brief](snow_study.ipynb): original snow study prompt.
+- [General TAT-C examples](general_examples.ipynb): standalone TAT-C examples requiring Jupyter, TAT-C, Matplotlib, and Cartopy.

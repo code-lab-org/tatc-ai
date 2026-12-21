@@ -41,9 +41,7 @@ jobs:
           select_suite run_tests 'apps/mcp-server' 'config/providers.json' 'config/models.json' \
             'pytest.ini' '.github/workflows/test-mcp-server.yml' \
             ':(exclude)*.md' ':(exclude)apps/mcp-server/tests/ui'
-          select_suite run_guardrails '*.md' 'docs' '.github/workflows' \
-            'scripts/merge-pr.sh' 'tests' 'pytest.ini' 'config/dex/start-dex.sh' \
-            'docker-compose.deploy.yml' 'apps/mcp-server/src/server.py'
+          echo "run_guardrails=true" >> "$GITHUB_OUTPUT"
           select_suite run_librechat 'apps/librechat/librechat.yaml' 'apps/librechat/render-config.cjs' \
             'apps/librechat/tests' 'config/providers.json' 'config/models.json' \
             'docker-compose.dev.yml' 'docker-compose.deploy.yml' 'pytest.ini' \

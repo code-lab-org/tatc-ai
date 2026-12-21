@@ -27,7 +27,9 @@ Open `http://localhost:3080`, start a new conversation, and select a model. Refr
 
 Paste this into chat:
 
-> Run a mixed access study over west=-65, south=0, east=-55, north=10 with a 2x2 grid for 24 hours starting 2026-10-04T00:00:00Z. Use AMSR2 on GCOM-W1 and Sentinel-1C C-SAR IW. Count only descending passes for AMSR2 and both directions for Sentinel-1C. Show me the sources, geometry, warnings, and limits before you run it.
+> Run a mixed access study over west=-65, south=0, east=-55, north=10 with a 2x2 grid for 2 days starting `<YYYY-MM-DD>T00:00:00Z`. Use AMSR2 on GCOM-W1 and Sentinel-1C C-SAR IW. Count only descending passes for AMSR2 and both directions for Sentinel-1C. Show me the sources, geometry, warnings, and limits before you run it.
+
+Replace `<YYYY-MM-DD>` with a recent UTC date so the start and end are both within 14 days of each satellite's latest live CelesTrak OMM epoch (required for windows of up to 3 days). If the requested window falls completely outside a reviewed configuration's established applicability interval, `prepare_mixed_study` rejects the request before producing a proposal; include an explicit applicability assumption in your prompt (or refresh the configuration's applicability first) so the assistant can prepare the proposal.
 
 The assistant should look up the exact configuration revisions, stage both spacecraft, and call `prepare_mixed_study`. It must show the proposal and wait for your acceptance. It should not run a calculation during preparation.
 
